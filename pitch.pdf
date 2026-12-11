@@ -1,0 +1,739 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R] /Count 3 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 960 540] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 6 0 R >>
+endobj
+6 0 obj
+<< /Length 2748 >>
+stream
+q
+0.973 0.980 0.988 rg
+0 0 960 540 re f
+Q
+q
+0.016 0.471 0.341 rg
+0 532 960 8 re f
+Q
+BT
+/F2 11 Tf
+0.016 0.471 0.341 rg
+1 0 0 1 48 493 Tm
+(SLIDE 1  |  CLIENT PROBLEM) Tj
+ET
+BT
+/F2 26 Tf
+0.059 0.090 0.165 rg
+1 0 0 1 48 456 Tm
+(Gokula Fresh Dairy: Manual Morning Operations) Tj
+ET
+BT
+/F1 13 Tf
+0.278 0.333 0.412 rg
+1 0 0 1 48 433 Tm
+(Daily milk subscriptions in Vijayanagar, Mysuru tracked on paper, calls, and WhatsApp) Tj
+ET
+q
+1.000 1.000 1.000 rg
+0.886 0.910 0.941 RG
+1.5 w
+48 160 272 240 re B
+Q
+BT
+/F2 30 Tf
+0.059 0.090 0.165 rg
+1 0 0 1 70 344 Tm
+(180) Tj
+ET
+BT
+/F2 15 Tf
+0.016 0.471 0.341 rg
+1 0 0 1 70 311 Tm
+(Households on Paper) Tj
+ET
+BT
+/F1 12 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 70 284 Tm
+(Delivery staff record daily) Tj
+ET
+BT
+/F1 12 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 70 265 Tm
+(morning drops in paper notebooks,) Tj
+ET
+BT
+/F1 12 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 70 246 Tm
+(leaving no real-time visibility or) Tj
+ET
+BT
+/F1 12 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 70 227 Tm
+(structured delivery proof.) Tj
+ET
+q
+1.000 0.984 0.922 rg
+0.988 0.827 0.302 RG
+1.5 w
+344 160 272 240 re B
+Q
+BT
+/F2 30 Tf
+0.059 0.090 0.165 rg
+1 0 0 1 366 344 Tm
+(2 Days) Tj
+ET
+BT
+/F2 15 Tf
+0.016 0.471 0.341 rg
+1 0 0 1 366 311 Tm
+(Monthly Billing Effort) Tj
+ET
+BT
+/F1 12 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 366 284 Tm
+(The dairy owner spends two full) Tj
+ET
+BT
+/F1 12 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 366 265 Tm
+(days every month manually tallying) Tj
+ET
+BT
+/F1 12 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 366 246 Tm
+(paper logs, phone calls, and) Tj
+ET
+BT
+/F1 12 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 366 227 Tm
+(WhatsApp pause texts.) Tj
+ET
+q
+1.000 1.000 1.000 rg
+0.886 0.910 0.941 RG
+1.5 w
+640 160 272 240 re B
+Q
+BT
+/F2 30 Tf
+0.059 0.090 0.165 rg
+1 0 0 1 662 344 Tm
+(~12 / mo) Tj
+ET
+BT
+/F2 15 Tf
+0.016 0.471 0.341 rg
+1 0 0 1 662 311 Tm
+(Monthly Bill Disputes) Tj
+ET
+BT
+/F1 12 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 662 284 Tm
+(Missed pause updates and) Tj
+ET
+BT
+/F1 12 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 662 265 Tm
+(unverified delivery days cause) Tj
+ET
+BT
+/F1 12 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 662 246 Tm
+(roughly 12 customer bill disputes) Tj
+ET
+BT
+/F1 12 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 662 227 Tm
+(every month.) Tj
+ET
+q
+0.059 0.090 0.165 rg
+48 74 864 58 re f
+Q
+BT
+/F2 12.5 Tf
+0.973 0.980 0.988 rg
+1 0 0 1 68 103.5 Tm
+(Core Bottleneck: No shared system linking customer pauses, morning staff routes, and monthly invoices.) Tj
+ET
+BT
+/F1 11 Tf
+0.796 0.835 0.882 rg
+1 0 0 1 68 85 Tm
+(Rate: Rs 56 / litre  |  Need: Simple digital tracking + verifiable delivery records) Tj
+ET
+q
+0.796 0.835 0.882 rg
+48 45 864 1 re f
+Q
+BT
+/F1 10 Tf
+0.392 0.455 0.545 rg
+1 0 0 1 48 26 Tm
+(Gokula MilkFlow  |  Gokula Fresh Dairy, Vijayanagar, Mysuru) Tj
+ET
+BT
+/F2 10 Tf
+0.392 0.455 0.545 rg
+1 0 0 1 878 26 Tm
+(Slide 1 / 3) Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 960 540] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 8 0 R >>
+endobj
+8 0 obj
+<< /Length 3803 >>
+stream
+q
+0.973 0.980 0.988 rg
+0 0 960 540 re f
+Q
+q
+0.016 0.471 0.341 rg
+0 532 960 8 re f
+Q
+BT
+/F2 11 Tf
+0.016 0.471 0.341 rg
+1 0 0 1 48 493 Tm
+(SLIDE 2  |  OUR SOLUTION & HOW IT WORKS) Tj
+ET
+BT
+/F2 25 Tf
+0.059 0.090 0.165 rg
+1 0 0 1 48 457 Tm
+(Three Role-Based Dashboards + Verified Billing Engine) Tj
+ET
+BT
+/F1 13 Tf
+0.278 0.333 0.412 rg
+1 0 0 1 48 433 Tm
+(React + FastAPI + Supabase PostgreSQL \(RLS enabled\) + Gemini AI Pause Assistant) Tj
+ET
+q
+1.000 1.000 1.000 rg
+0.886 0.910 0.941 RG
+1.5 w
+48 150 272 250 re B
+Q
+BT
+/F2 15 Tf
+0.059 0.090 0.165 rg
+1 0 0 1 68 363 Tm
+(1. Household Customer) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 68 332.5 Tm
+(- View today & tomorrow status plus) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 68 316.5 Tm
+(full monthly delivery calendar.) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 68 292.5 Tm
+(- Schedule pauses & resumes with 9) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 68 276.5 Tm
+(PM IST previous-day cutoff.) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 68 252.5 Tm
+(- AI Pause Assistant previews exact) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 68 236.5 Tm
+(dates for confirmation first.) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 68 212.5 Tm
+(- Report missed milk directly on) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 68 196.5 Tm
+(delivered calendar dates.) Tj
+ET
+q
+0.925 0.992 0.961 rg
+0.431 0.906 0.718 RG
+1.5 w
+344 150 272 250 re B
+Q
+BT
+/F2 15 Tf
+0.059 0.090 0.165 rg
+1 0 0 1 364 363 Tm
+(2. Delivery Staff \(Mobile\)) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 364 332.5 Tm
+(- Mobile-first route showing only) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 364 316.5 Tm
+(today's active non-paused homes.) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 364 292.5 Tm
+(- Large Delivered & Not Delivered) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 364 276.5 Tm
+(\(reason required\) buttons.) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 364 252.5 Tm
+(- Paused households shown) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 364 236.5 Tm
+(separately to explain exclusions.) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 364 212.5 Tm
+(- Database uniqueness blocks) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 364 196.5 Tm
+(duplicate daily entries.) Tj
+ET
+q
+1.000 1.000 1.000 rg
+0.886 0.910 0.941 RG
+1.5 w
+640 150 272 250 re B
+Q
+BT
+/F2 15 Tf
+0.059 0.090 0.165 rg
+1 0 0 1 660 363 Tm
+(3. Dairy Owner) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 660 332.5 Tm
+(- Tomorrow's exact milk requirement) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 660 316.5 Tm
+(excluding active pauses.) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 660 292.5 Tm
+(- Dynamic integer-paise bills from) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 660 276.5 Tm
+(delivered records only.) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 660 252.5 Tm
+(- Resolve unmarked dates & correct) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 660 236.5 Tm
+(records with audit history.) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 660 212.5 Tm
+(- Manage complaints inbox & pasted) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 660 196.5 Tm
+(WhatsApp requests.) Tj
+ET
+q
+0.059 0.090 0.165 rg
+48 74 864 54 re f
+Q
+BT
+/F2 12 Tf
+0.973 0.980 0.988 rg
+1 0 0 1 68 102 Tm
+(Strict Guardrails: FastAPI enforces RBAC, cutoffs, and integer billing. Gemini never writes directly to the database.) Tj
+ET
+BT
+/F1 11 Tf
+0.796 0.835 0.882 rg
+1 0 0 1 68 84 Tm
+(Six authoritative statuses: delivered, not_delivered, paused, pending, unmarked, not_subscribed) Tj
+ET
+q
+0.796 0.835 0.882 rg
+48 45 864 1 re f
+Q
+BT
+/F1 10 Tf
+0.392 0.455 0.545 rg
+1 0 0 1 48 26 Tm
+(Gokula MilkFlow  |  Gokula Fresh Dairy, Vijayanagar, Mysuru) Tj
+ET
+BT
+/F2 10 Tf
+0.392 0.455 0.545 rg
+1 0 0 1 878 26 Tm
+(Slide 2 / 3) Tj
+ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 960 540] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents 10 0 R >>
+endobj
+10 0 obj
+<< /Length 4006 >>
+stream
+q
+0.973 0.980 0.988 rg
+0 0 960 540 re f
+Q
+q
+0.016 0.471 0.341 rg
+0 532 960 8 re f
+Q
+BT
+/F2 11 Tf
+0.016 0.471 0.341 rg
+1 0 0 1 48 493 Tm
+(SLIDE 3  |  CLIENT VALUE IN NUMBERS) Tj
+ET
+BT
+/F2 25 Tf
+0.059 0.090 0.165 rg
+1 0 0 1 48 457 Tm
+(Verifiable Billing Proof & Automatic Pause Exclusions) Tj
+ET
+BT
+/F1 13 Tf
+0.278 0.333 0.412 rg
+1 0 0 1 48 433 Tm
+(Measured 8-household November 2026 demo calculations vs. projected 180-household impact) Tj
+ET
+q
+0.925 0.992 0.961 rg
+0.431 0.906 0.718 RG
+1.5 w
+48 68 476 336 re B
+Q
+BT
+/F2 14 Tf
+0.024 0.373 0.275 rg
+1 0 0 1 68 370 Tm
+(Measured November Demo \(8 Households @ Rs 56/L\)) Tj
+ET
+q
+1.000 1.000 1.000 rg
+68 322 436 30 re f
+Q
+BT
+/F1 11.5 Tf
+0.059 0.090 0.165 rg
+1 0 0 1 78 332.5 Tm
+(Scheduled Volume \(30 days\)) Tj
+ET
+BT
+/F2 11.5 Tf
+0.059 0.090 0.165 rg
+1 0 0 1 340 332.5 Tm
+(285 Litres) Tj
+ET
+q
+0.941 0.992 0.957 rg
+68 286 436 30 re f
+Q
+BT
+/F1 11.5 Tf
+0.059 0.090 0.165 rg
+1 0 0 1 78 296.5 Tm
+(Paused Volume Automatically Excluded) Tj
+ET
+BT
+/F2 11.5 Tf
+0.059 0.090 0.165 rg
+1 0 0 1 340 296.5 Tm
+(11 Litres) Tj
+ET
+q
+1.000 1.000 1.000 rg
+68 250 436 30 re f
+Q
+BT
+/F1 11.5 Tf
+0.059 0.090 0.165 rg
+1 0 0 1 78 260.5 Tm
+(Delivered Volume Billed) Tj
+ET
+BT
+/F2 11.5 Tf
+0.059 0.090 0.165 rg
+1 0 0 1 340 260.5 Tm
+(274 Litres) Tj
+ET
+q
+0.941 0.992 0.957 rg
+68 214 436 30 re f
+Q
+BT
+/F2 11.5 Tf
+0.059 0.090 0.165 rg
+1 0 0 1 78 224.5 Tm
+(Total November Bill \(274 L x Rs 56\)) Tj
+ET
+BT
+/F2 11.5 Tf
+0.016 0.471 0.341 rg
+1 0 0 1 340 224.5 Tm
+(Rs 15,344) Tj
+ET
+q
+1.000 1.000 1.000 rg
+68 178 436 30 re f
+Q
+BT
+/F1 11.5 Tf
+0.059 0.090 0.165 rg
+1 0 0 1 78 188.5 Tm
+(Khan Paused Exclusion \(Nov 5-9, 5 L\)) Tj
+ET
+BT
+/F2 11.5 Tf
+0.059 0.090 0.165 rg
+1 0 0 1 340 188.5 Tm
+(Rs 280  \(Bill: Rs 1,400\)) Tj
+ET
+q
+0.941 0.992 0.957 rg
+68 142 436 30 re f
+Q
+BT
+/F1 11.5 Tf
+0.059 0.090 0.165 rg
+1 0 0 1 78 152.5 Tm
+(Reddy Paused Exclusion \(Nov 20-22, 6 L\)) Tj
+ET
+BT
+/F2 11.5 Tf
+0.059 0.090 0.165 rg
+1 0 0 1 340 152.5 Tm
+(Rs 336  \(Bill: Rs 3,024\)) Tj
+ET
+q
+1.000 1.000 1.000 rg
+68 106 436 30 re f
+Q
+BT
+/F2 11.5 Tf
+0.059 0.090 0.165 rg
+1 0 0 1 78 116.5 Tm
+(Total Excluded Due to Pauses) Tj
+ET
+BT
+/F2 11.5 Tf
+0.016 0.471 0.341 rg
+1 0 0 1 340 116.5 Tm
+(Rs 616) Tj
+ET
+q
+1.000 1.000 1.000 rg
+0.886 0.910 0.941 RG
+1.5 w
+548 68 364 336 re B
+Q
+BT
+/F2 14 Tf
+0.059 0.090 0.165 rg
+1 0 0 1 568 370 Tm
+(Operational Value & Scope Note) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 568 334.5 Tm
+(- Verifiable Bill Proof: Every billed rupee maps) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 568 318.5 Tm
+(directly to a daily delivery record and) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 568 302.5 Tm
+(snapshotted price.) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 568 274.5 Tm
+(- Automatic Exclusions: Paused and undelivered) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 568 258.5 Tm
+(days are never charged in dynamic monthly) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 568 242.5 Tm
+(totals.) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 568 214.5 Tm
+(- Immutable Audit Trail: Owner corrections) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 568 198.5 Tm
+(always retain original status, reason, and) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 568 182.5 Tm
+(timestamp.) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 568 154.5 Tm
+(- Projected 180-Household Impact: Adopting the) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 568 138.5 Tm
+(workflow across all 180 households is projected) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 568 122.5 Tm
+(to substantially reduce the 2-day monthly) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 568 106.5 Tm
+(billing effort and ~12 monthly disputes \(not yet) Tj
+ET
+BT
+/F1 11.5 Tf
+0.200 0.255 0.333 rg
+1 0 0 1 568 90.5 Tm
+(claimed as measured in production\).) Tj
+ET
+q
+0.796 0.835 0.882 rg
+48 45 864 1 re f
+Q
+BT
+/F1 10 Tf
+0.392 0.455 0.545 rg
+1 0 0 1 48 26 Tm
+(Gokula MilkFlow  |  Gokula Fresh Dairy, Vijayanagar, Mysuru) Tj
+ET
+BT
+/F2 10 Tf
+0.392 0.455 0.545 rg
+1 0 0 1 878 26 Tm
+(Slide 3 / 3) Tj
+ET
+endstream
+endobj
+xref
+0 11
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000127 00000 n 
+0000000197 00000 n 
+0000000272 00000 n 
+0000000408 00000 n 
+0000003208 00000 n 
+0000003344 00000 n 
+0000007199 00000 n 
+0000007336 00000 n 
+trailer
+<< /Size 11 /Root 1 0 R >>
+startxref
+11395
+%%EOF

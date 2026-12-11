@@ -11,6 +11,10 @@ from app.database import get_db
 from app.dependencies import require_roles
 from app.models import Delivery, Household, Message, PausePeriod, User
 from app.schemas import (
+    AiPauseConfirmRequest,
+    AiPauseConfirmResponse,
+    AiPausePreviewRequest,
+    AiPausePreviewResponse,
     CustomerDashboardResponse,
     HouseholdSummaryOut,
     MessageCreateRequest,
@@ -19,6 +23,7 @@ from app.schemas import (
     PauseOut,
     PauseResumeRequest,
 )
+from app.services.ai_pause import confirm_ai_pause_request, preview_ai_pause_request
 from app.services.billing import (
     build_calendar_days_for_month,
     build_delivery_history_for_month,
@@ -216,6 +221,47 @@ def resume_customer_pause(
 
     updated = resume_pause_period(db=db, pause=pause, resume_date=payload.resume_date)
     return _pause_to_out(updated)
+
+
+@router.post("/ai-pause/preview", response_model=AiPausePreviewResponse)
+def preview_customer_ai_pause(
+    payload: AiPausePreviewRequest,
+    current_user: User = Depends(require_roles("household")),
+    db: Session = Depends(get_db),
+) -> AiPausePreviewResponse:
+    """Use Gemini to parse a pause/resume message and preview validated dates without saving."""
+    household = _get_customer_household(db, current_user)
+    return preview_ai_pause_request(
+        db=db,
+        household=household,
+        actor=current_user,
+        raw_message=payload.message,
+    )
+
+
+@router.post(
+    "/ai-pause/confirm",
+    response_model=AiPauseConfirmResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def confirm_customer_ai_pause(
+    payload: AiPauseConfirmRequest,
+    current_user: User = Depends(require_roles("household")),
+    db: Session = Depends(get_db),
+) -> AiPauseConfirmResponse:
+    """Confirm and atomically save a validated AI pause/resume action and request message."""
+    household = _get_customer_household(db, current_user)
+    pause, msg = confirm_ai_pause_request(
+        db=db,
+        household=household,
+        actor=current_user,
+        payload=payload,
+    )
+    return AiPauseConfirmResponse(
+        intent=payload.intent,
+        pause=_pause_to_out(pause),
+        message_id=msg.id,
+    )
 
 
 @router.get("/messages", response_model=list[MessageOut])

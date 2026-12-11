@@ -11,6 +11,8 @@ from app.database import get_db
 from app.dependencies import require_roles
 from app.models import Delivery, DeliveryCorrection, Household, Message, PausePeriod, User
 from app.schemas import (
+    AiPauseConfirmResponse,
+    AiPausePreviewResponse,
     DeliveryCorrectionOut,
     DeliveryOut,
     HouseholdSummaryOut,
@@ -23,9 +25,12 @@ from app.schemas import (
     OwnerHouseholdBillItem,
     OwnerHouseholdDetailResponse,
     OwnerUnmarkedItem,
+    OwnerWhatsappConfirmRequest,
+    OwnerWhatsappPreviewRequest,
     PauseOut,
     TomorrowRequirementHousehold,
 )
+from app.services.ai_pause import confirm_ai_pause_request, preview_ai_pause_request
 from app.services.billing import (
     build_delivery_history_for_month,
     build_monthly_bill_summary,
@@ -563,4 +568,63 @@ def update_owner_message_status(
         message_type=msg.message_type,
         status=msg.status,
         created_at=msg.created_at,
+    )
+
+
+@router.post("/ai-whatsapp/preview", response_model=AiPausePreviewResponse)
+def preview_owner_whatsapp_message(
+    payload: OwnerWhatsappPreviewRequest,
+    current_user: User = Depends(require_roles("owner")),
+    db: Session = Depends(get_db),
+) -> AiPausePreviewResponse:
+    """Parse a pasted WhatsApp pause/resume message for a selected household without saving."""
+    household = db.get(Household, payload.household_id)
+    if household is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Household not found.",
+        )
+    return preview_ai_pause_request(
+        db=db,
+        household=household,
+        actor=current_user,
+        raw_message=payload.message,
+    )
+
+
+@router.post(
+    "/ai-whatsapp/confirm",
+    response_model=AiPauseConfirmResponse,
+    status_code=status.HTTP_201_CREATED,
+)
+def confirm_owner_whatsapp_message(
+    payload: OwnerWhatsappConfirmRequest,
+    current_user: User = Depends(require_roles("owner")),
+    db: Session = Depends(get_db),
+) -> AiPauseConfirmResponse:
+    """Apply an owner-confirmed pause/resume extracted from a pasted WhatsApp message."""
+    household = db.get(Household, payload.household_id)
+    if household is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Household not found.",
+        )
+    pause, msg = confirm_ai_pause_request(
+        db=db,
+        household=household,
+        actor=current_user,
+        payload=payload,
+    )
+    return AiPauseConfirmResponse(
+        intent=payload.intent,
+        pause=PauseOut(
+            id=pause.id,
+            household_id=pause.household_id,
+            start_date=pause.start_date,
+            end_date=pause.end_date,
+            created_at=pause.created_at,
+            cancelled_at=pause.cancelled_at,
+            is_active=pause.cancelled_at is None,
+        ),
+        message_id=msg.id,
     )

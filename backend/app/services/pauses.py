@@ -1,5 +1,6 @@
 """Pause and resume business rules with 9 PM Asia/Kolkata cutoff enforcement."""
 
+import uuid
 from datetime import date, datetime, time, timedelta
 
 from fastapi import HTTPException, status
@@ -52,6 +53,8 @@ def create_pause_period(
     start_date: date,
     end_date: date | None,
     current_ist: datetime | None = None,
+    message_id: uuid.UUID | None = None,
+    commit: bool = True,
 ) -> PausePeriod:
     """Create a validated non-overlapping pause period for an active household."""
     if not household.is_active:
@@ -95,10 +98,14 @@ def create_pause_period(
         start_date=start_date,
         end_date=end_date,
         created_by=actor.id,
+        message_id=message_id,
     )
     db.add(pause)
-    db.commit()
-    db.refresh(pause)
+    if commit:
+        db.commit()
+        db.refresh(pause)
+    else:
+        db.flush()
     return pause
 
 
@@ -107,6 +114,7 @@ def resume_pause_period(
     pause: PausePeriod,
     resume_date: date,
     current_ist: datetime | None = None,
+    commit: bool = True,
 ) -> PausePeriod:
     """Resume deliveries on resume_date per PROJECT.md without extending the pause."""
     if pause.cancelled_at is not None:
@@ -124,6 +132,9 @@ def resume_pause_period(
         pause.end_date = resume_date - timedelta(days=1)
     # If resume_date > pause.end_date, leave pause unchanged and never extend it.
 
-    db.commit()
-    db.refresh(pause)
+    if commit:
+        db.commit()
+        db.refresh(pause)
+    else:
+        db.flush()
     return pause

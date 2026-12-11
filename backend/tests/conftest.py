@@ -22,6 +22,7 @@ from app import models  # noqa: E402, F401
 from app.config import get_settings  # noqa: E402
 from app.database import Base, get_db  # noqa: E402
 from app.main import app  # noqa: E402
+from app.services.ai_pause import reset_ai_rate_limits  # noqa: E402
 from seed import seed_demo_data  # noqa: E402
 
 
@@ -30,8 +31,10 @@ def _reset_settings_cache(monkeypatch):
     """Ensure every test gets a clean Settings cache and valid default test JWT secret."""
     monkeypatch.setenv("JWT_SECRET_KEY", "test-suite-strong-jwt-secret-key-at-least-32-chars")
     get_settings.cache_clear()
+    reset_ai_rate_limits()
     yield
     get_settings.cache_clear()
+    reset_ai_rate_limits()
 
 
 @pytest.fixture()

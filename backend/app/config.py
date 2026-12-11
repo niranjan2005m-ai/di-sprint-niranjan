@@ -4,6 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Authoritative milk price setting (Rs 56.00 per litre in integer paise)
@@ -58,10 +59,16 @@ class Settings(BaseSettings):
     """Application settings loaded from environment variables or .env files."""
 
     database_url: str = ""
-    jwt_secret_key: str = ""
+    jwt_secret_key: str = Field(
+        default="",
+        validation_alias=AliasChoices("JWT_SECRET", "JWT_SECRET_KEY"),
+    )
     jwt_algorithm: str = "HS256"
     jwt_expire_hours: int = 24
     cors_origins: str = "http://localhost:5173"
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.8-flash"
+    gemini_timeout_seconds: float = 15.0
 
     model_config = SettingsConfigDict(
         env_file=(str(ROOT_DIR / ".env"), str(BACKEND_DIR / ".env")),

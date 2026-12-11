@@ -118,6 +118,10 @@ export const customerApi = {
     }),
   createMessage: (payload) =>
     apiRequest("/customer/messages", { method: "POST", body: payload }),
+  aiPausePreview: (message) =>
+    apiRequest("/customer/ai-pause/preview", { method: "POST", body: { message } }),
+  aiPauseConfirm: (payload) =>
+    apiRequest("/customer/ai-pause/confirm", { method: "POST", body: payload }),
 };
 
 export const staffApi = {
@@ -153,4 +157,11 @@ export const ownerApi = {
   messages: () => apiRequest("/owner/messages"),
   updateMessageStatus: (messageId, status) =>
     apiRequest(`/owner/messages/${messageId}`, { method: "PATCH", body: { status } }),
+  aiWhatsappPreview: (householdId, message) =>
+    apiRequest("/owner/ai-whatsapp/preview", {
+      method: "POST",
+      body: { household_id: householdId, message },
+    }),
+  aiWhatsappConfirm: (payload) =>
+    apiRequest("/owner/ai-whatsapp/confirm", { method: "POST", body: payload }),
 };

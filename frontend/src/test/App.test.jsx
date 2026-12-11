@@ -228,6 +228,122 @@ describe("Phase 3 Frontend Dashboards & Auth", () => {
     });
   });
 
+  it("previews and confirms AI pause on CustomerDashboard without auto-saving", async () => {
+    const aiPreviewMock = vi.fn(() => ({
+      intent: "pause",
+      pause_start_date: "2026-12-15",
+      pause_end_date: "2026-12-18",
+      is_indefinite_pause: false,
+      resume_date: null,
+      needs_clarification: false,
+      clarification_question: null,
+      can_confirm: true,
+      validation_error: null,
+      target_pause_summary: null,
+    }));
+    const aiConfirmMock = vi.fn(() => ({
+      status: 201,
+      body: {
+        intent: "pause",
+        pause: {
+          id: "p-1",
+          household_id: "hh-1",
+          start_date: "2026-12-15",
+          end_date: "2026-12-18",
+          created_at: "2026-12-11T08:00:00Z",
+          cancelled_at: null,
+          is_active: true,
+        },
+        message_id: "m-99",
+      },
+    }));
+
+    mockFetch({
+      "GET /customer/dashboard": {
+        today_ist: "2026-12-11",
+        tomorrow_ist: "2026-12-12",
+        household: {
+          id: "hh-1",
+          household_name: "Sharma",
+          address: "14, 2nd Cross, Vijayanagar",
+          landmark: "Near Park",
+          daily_quantity_ml: 1000,
+          start_date: "2026-11-01",
+          is_active: true,
+        },
+        today_status: "pending",
+        tomorrow_status: null,
+        tomorrow_is_scheduled: true,
+        monthly_bill: {
+          year: 2026,
+          month: 12,
+          delivered_days: 10,
+          not_delivered_days: 0,
+          paused_days: 0,
+          unmarked_days: 0,
+          total_delivered_ml: 10000,
+          total_amount_paise: 56000,
+        },
+        pauses: [],
+        calendar_days: [],
+        history: [],
+        messages: [],
+      },
+      "GET /customer/dashboard?month=2026-12": {
+        today_ist: "2026-12-11",
+        tomorrow_ist: "2026-12-12",
+        household: {
+          id: "hh-1",
+          household_name: "Sharma",
+          address: "14, 2nd Cross, Vijayanagar",
+          landmark: "Near Park",
+          daily_quantity_ml: 1000,
+          start_date: "2026-11-01",
+          is_active: true,
+        },
+        today_status: "pending",
+        tomorrow_status: null,
+        tomorrow_is_scheduled: true,
+        monthly_bill: {
+          year: 2026,
+          month: 12,
+          delivered_days: 10,
+          not_delivered_days: 0,
+          paused_days: 0,
+          unmarked_days: 0,
+          total_delivered_ml: 10000,
+          total_amount_paise: 56000,
+        },
+        pauses: [],
+        calendar_days: [],
+        history: [],
+        messages: [],
+      },
+      "POST /customer/ai-pause/preview": aiPreviewMock,
+      "POST /customer/ai-pause/confirm": aiConfirmMock,
+    });
+
+    render(
+      <MemoryRouter>
+        <CustomerDashboard />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText("AI Pause Assistant (Gemini)")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("AI pause request"), {
+      target: { value: "I am travelling from December 15 to December 18." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Preview Dates" }));
+
+    expect(await screen.findByText("Ready to Confirm")).toBeInTheDocument();
+    expect(aiConfirmMock).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Confirm & Save" }));
+    await waitFor(() => {
+      expect(aiConfirmMock).toHaveBeenCalledTimes(1);
+    });
+  });
+
   it("renders StaffDashboard paused households and validates not-delivered reason", async () => {
     mockFetch({
       "GET /staff/deliveries": {

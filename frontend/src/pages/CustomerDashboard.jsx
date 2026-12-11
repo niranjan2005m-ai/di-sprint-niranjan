@@ -41,6 +41,12 @@ export default function CustomerDashboard() {
   const [reportDeliveryId, setReportDeliveryId] = useState("");
   const [messageText, setMessageText] = useState("");
 
+  // AI Pause Assistant state
+  const [aiInput, setAiInput] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiPreview, setAiPreview] = useState(null);
+  const [aiError, setAiError] = useState("");
+
   const loadDashboard = useCallback(async (monthParam) => {
     setLoading(true);
     setError("");
@@ -186,6 +192,76 @@ export default function CustomerDashboard() {
       await loadDashboard(selectedMonth);
     } catch (err) {
       setError(err.message || "Could not send message.");
+    }
+  }
+
+  async function handleAiPreview(event) {
+    event.preventDefault();
+    setAiError("");
+    setAiPreview(null);
+    setNotice("");
+    if (!aiInput.trim()) {
+      setAiError("Please describe when you want to pause or resume delivery.");
+      return;
+    }
+    setAiLoading(true);
+    try {
+      const preview = await customerApi.aiPausePreview(aiInput.trim());
+      setAiPreview(preview);
+    } catch (err) {
+      setAiError(
+        err.message ||
+          "AI Pause Assistant is unavailable right now. Please use the manual pause form below."
+      );
+    } finally {
+      setAiLoading(false);
+    }
+  }
+
+  async function handleAiConfirm() {
+    if (!aiPreview || !aiPreview.can_confirm) return;
+    setActionBusy(true);
+    setAiError("");
+    setNotice("");
+    try {
+      await customerApi.aiPauseConfirm({
+        original_message: aiInput.trim(),
+        intent: aiPreview.intent,
+        pause_start_date: aiPreview.pause_start_date,
+        pause_end_date: aiPreview.pause_end_date,
+        is_indefinite_pause: aiPreview.is_indefinite_pause,
+        resume_date: aiPreview.resume_date,
+      });
+      setAiInput("");
+      setAiPreview(null);
+      setNotice("Confirmed and saved delivery schedule update.");
+      await loadDashboard(selectedMonth);
+    } catch (err) {
+      setAiError(err.message || "Could not confirm AI request.");
+    } finally {
+      setActionBusy(false);
+    }
+  }
+
+  async function handleSendUnclearToOwner() {
+    if (!aiInput.trim()) return;
+    setActionBusy(true);
+    setAiError("");
+    try {
+      await customerApi.createMessage({
+        message_type: "pause_request",
+        delivery_date: null,
+        delivery_id: null,
+        message: aiInput.trim(),
+      });
+      setAiInput("");
+      setAiPreview(null);
+      setNotice("Your pause request was sent to the owner for review.");
+      await loadDashboard(selectedMonth);
+    } catch (err) {
+      setAiError(err.message || "Could not send request to owner.");
+    } finally {
+      setActionBusy(false);
     }
   }
 
@@ -391,6 +467,149 @@ export default function CustomerDashboard() {
                 <p className="mt-3 text-xs text-slate-500">Select a date from the calendar.</p>
               )}
             </div>
+          </section>
+
+          {/* AI Pause Assistant */}
+          <section className="rounded-xl border border-emerald-200 bg-white p-5 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 className="text-base font-semibold text-slate-900">
+                  AI Pause Assistant (Gemini)
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Describe a pause or resume in plain English. Nothing is saved until you review and confirm exact dates.
+                </p>
+              </div>
+            </div>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              {[
+                "I am travelling from December 15 to December 18.",
+                "Please stop milk delivery tomorrow.",
+                "Resume my milk from December 20.",
+              ].map((example) => (
+                <button
+                  key={example}
+                  type="button"
+                  onClick={() => {
+                    setAiInput(example);
+                    setAiPreview(null);
+                    setAiError("");
+                  }}
+                  className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-xs text-slate-700 hover:bg-slate-100"
+                >
+                  {example}
+                </button>
+              ))}
+            </div>
+
+            <form onSubmit={handleAiPreview} className="mt-3 flex flex-col gap-2 sm:flex-row">
+              <input
+                type="text"
+                aria-label="AI pause request"
+                maxLength={500}
+                value={aiInput}
+                onChange={(e) => setAiInput(e.target.value)}
+                placeholder="e.g. I am travelling from December 15 to December 18."
+                className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+              <button
+                type="submit"
+                disabled={aiLoading}
+                className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+              >
+                {aiLoading ? "Checking..." : "Preview Dates"}
+              </button>
+            </form>
+
+            {aiError ? (
+              <div role="alert" className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                {aiError}
+              </div>
+            ) : null}
+
+            {aiPreview ? (
+              <div className="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold uppercase text-slate-700">
+                    Interpreted Intent: {aiPreview.intent}
+                  </span>
+                  {aiPreview.can_confirm ? (
+                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 font-medium text-emerald-800">
+                      Ready to Confirm
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 font-medium text-amber-800">
+                      Action Required
+                    </span>
+                  )}
+                </div>
+
+                {aiPreview.intent === "pause" && aiPreview.pause_start_date ? (
+                  <p className="text-slate-800">
+                    Pause dates:{" "}
+                    <span className="font-mono font-semibold">
+                      {aiPreview.pause_start_date}
+                    </span>{" "}
+                    to{" "}
+                    <span className="font-mono font-semibold">
+                      {aiPreview.pause_end_date ||
+                        (aiPreview.is_indefinite_pause ? "Until resumed" : "Unspecified")}
+                    </span>
+                  </p>
+                ) : null}
+
+                {aiPreview.intent === "resume" && aiPreview.resume_date ? (
+                  <p className="text-slate-800">
+                    Resume date:{" "}
+                    <span className="font-mono font-semibold">{aiPreview.resume_date}</span>
+                    {aiPreview.target_pause_summary
+                      ? ` (Pause: ${aiPreview.target_pause_summary})`
+                      : ""}
+                  </p>
+                ) : null}
+
+                {aiPreview.clarification_question ? (
+                  <p className="text-amber-900">{aiPreview.clarification_question}</p>
+                ) : null}
+
+                {aiPreview.validation_error ? (
+                  <p className="font-medium text-rose-700">{aiPreview.validation_error}</p>
+                ) : null}
+
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {aiPreview.can_confirm ? (
+                    <button
+                      type="button"
+                      disabled={actionBusy}
+                      onClick={handleAiConfirm}
+                      className="rounded-lg bg-emerald-700 px-3.5 py-2 font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                    >
+                      {actionBusy ? "Saving..." : "Confirm & Save"}
+                    </button>
+                  ) : null}
+
+                  {aiPreview.needs_clarification ? (
+                    <button
+                      type="button"
+                      disabled={actionBusy}
+                      onClick={handleSendUnclearToOwner}
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-2 font-medium text-slate-700 hover:bg-slate-100"
+                    >
+                      Send to Owner for Review
+                    </button>
+                  ) : null}
+
+                  <button
+                    type="button"
+                    onClick={() => setAiPreview(null)}
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-600 hover:bg-slate-100"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            ) : null}
           </section>
 
           {/* Pause / Resume & Message Forms */}

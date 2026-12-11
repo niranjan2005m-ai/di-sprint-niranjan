@@ -43,6 +43,13 @@ export default function OwnerDashboard() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
+  // Optional pasted-WhatsApp AI assistant state
+  const [waHouseholdId, setWaHouseholdId] = useState("");
+  const [waMessage, setWaMessage] = useState("");
+  const [waLoading, setWaLoading] = useState(false);
+  const [waPreview, setWaPreview] = useState(null);
+  const [waError, setWaError] = useState("");
+
   const loadHouseholdDetail = useCallback(async (householdId, monthVal) => {
     if (!householdId) return;
     setDetailLoading(true);
@@ -83,6 +90,9 @@ export default function OwnerDashboard() {
 
         if (!corrHouseholdId && hhList.length > 0) {
           setCorrHouseholdId(hhList[0].household.id);
+        }
+        if (!waHouseholdId && hhList.length > 0) {
+          setWaHouseholdId(hhList[0].household.id);
         }
         if (selectedHouseholdId) {
           await loadHouseholdDetail(selectedHouseholdId, effectiveMonth);
@@ -154,6 +164,51 @@ export default function OwnerDashboard() {
       await loadAll(selectedMonth, proofDate);
     } catch (err) {
       setError(err.message || "Failed to update message status.");
+    }
+  }
+
+  async function handleWaPreview(event) {
+    event.preventDefault();
+    setWaError("");
+    setWaPreview(null);
+    if (!waHouseholdId || !waMessage.trim()) {
+      setWaError("Please select a household and paste the WhatsApp message.");
+      return;
+    }
+    setWaLoading(true);
+    try {
+      const res = await ownerApi.aiWhatsappPreview(waHouseholdId, waMessage.trim());
+      setWaPreview(res);
+    } catch (err) {
+      setWaError(err.message || "WhatsApp AI assistant is unavailable right now.");
+    } finally {
+      setWaLoading(false);
+    }
+  }
+
+  async function handleWaConfirm() {
+    if (!waPreview || !waPreview.can_confirm) return;
+    setActionBusy(true);
+    setWaError("");
+    setNotice("");
+    try {
+      await ownerApi.aiWhatsappConfirm({
+        household_id: waHouseholdId,
+        original_message: waMessage.trim(),
+        intent: waPreview.intent,
+        pause_start_date: waPreview.pause_start_date,
+        pause_end_date: waPreview.pause_end_date,
+        is_indefinite_pause: waPreview.is_indefinite_pause,
+        resume_date: waPreview.resume_date,
+      });
+      setWaMessage("");
+      setWaPreview(null);
+      setNotice("Confirmed WhatsApp request and updated household schedule.");
+      await loadAll(selectedMonth, proofDate);
+    } catch (err) {
+      setWaError(err.message || "Could not save WhatsApp request.");
+    } finally {
+      setActionBusy(false);
     }
   }
 
@@ -235,6 +290,7 @@ export default function OwnerDashboard() {
           ["household", "Individual Household View"],
           ["proof", "Daily Proof & Corrections"],
           ["messages", `Inbox (${messages.length})`],
+          ["whatsapp", "WhatsApp Assistant"],
         ].map(([key, label]) => (
           <button
             key={key}
@@ -715,6 +771,114 @@ export default function OwnerDashboard() {
               ))
             )}
           </div>
+        </section>
+      ) : null}
+
+      {/* Tab 5: Optional Owner Pasted-WhatsApp Assistant */}
+      {tab === "whatsapp" ? (
+        <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <h2 className="text-base font-semibold text-slate-900">
+            Pasted WhatsApp Message Assistant (Manual Review Required)
+          </h2>
+          <p className="mt-1 text-xs text-slate-500">
+            Paste a customer&apos;s WhatsApp message to extract pause or resume dates with Gemini. Nothing is saved until you review and confirm.
+          </p>
+
+          <form onSubmit={handleWaPreview} className="mt-4 space-y-3">
+            <div>
+              <label htmlFor="wa-hh" className="block text-xs font-medium text-slate-700">
+                Select Household
+              </label>
+              <select
+                id="wa-hh"
+                value={waHouseholdId}
+                onChange={(e) => setWaHouseholdId(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:max-w-sm"
+              >
+                {households.map((row) => (
+                  <option key={row.household.id} value={row.household.id}>
+                    {row.household.household_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="wa-msg" className="block text-xs font-medium text-slate-700">
+                Pasted WhatsApp Message
+              </label>
+              <textarea
+                id="wa-msg"
+                rows={3}
+                maxLength={500}
+                value={waMessage}
+                onChange={(e) => setWaMessage(e.target.value)}
+                placeholder="Paste customer WhatsApp message here..."
+                className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={waLoading}
+              className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+            >
+              {waLoading ? "Extracting..." : "Preview Interpreted Dates"}
+            </button>
+          </form>
+
+          {waError ? (
+            <div role="alert" className="mt-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700">
+              {waError}
+            </div>
+          ) : null}
+
+          {waPreview ? (
+            <div className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4 text-xs space-y-2">
+              <p className="font-semibold uppercase text-slate-700">
+                Interpreted Intent: {waPreview.intent}
+              </p>
+              {waPreview.intent === "pause" && waPreview.pause_start_date ? (
+                <p>
+                  Dates: <span className="font-mono font-semibold">{waPreview.pause_start_date}</span>{" "}
+                  to{" "}
+                  <span className="font-mono font-semibold">
+                    {waPreview.pause_end_date ||
+                      (waPreview.is_indefinite_pause ? "Until resumed" : "Unspecified")}
+                  </span>
+                </p>
+              ) : null}
+              {waPreview.intent === "resume" && waPreview.resume_date ? (
+                <p>
+                  Resume date: <span className="font-mono font-semibold">{waPreview.resume_date}</span>
+                </p>
+              ) : null}
+              {waPreview.clarification_question ? (
+                <p className="text-amber-900">{waPreview.clarification_question}</p>
+              ) : null}
+              {waPreview.validation_error ? (
+                <p className="font-medium text-rose-700">{waPreview.validation_error}</p>
+              ) : null}
+
+              <div className="flex gap-2 pt-1">
+                {waPreview.can_confirm ? (
+                  <button
+                    type="button"
+                    disabled={actionBusy}
+                    onClick={handleWaConfirm}
+                    className="rounded-lg bg-emerald-700 px-3.5 py-2 font-semibold text-white hover:bg-emerald-800 disabled:opacity-60"
+                  >
+                    {actionBusy ? "Saving..." : "Confirm & Apply"}
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setWaPreview(null)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-slate-600"
+                >
+                  Clear Preview
+                </button>
+              </div>
+            </div>
+          ) : null}
         </section>
       ) : null}
     </main>

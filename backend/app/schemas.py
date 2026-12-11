@@ -63,6 +63,95 @@ class PauseResumeRequest(BaseModel):
     resume_date: date
 
 
+class GeminiPauseExtraction(BaseModel):
+    """Strict structured JSON schema expected from Gemini Interactions API."""
+
+    intent: Literal["pause", "resume", "unclear"]
+    pause_start_date: date | None = None
+    pause_end_date: date | None = None
+    is_indefinite_pause: bool = False
+    resume_date: date | None = None
+    needs_clarification: bool = False
+    clarification_question: str | None = None
+
+
+class AiPausePreviewRequest(BaseModel):
+    """Natural-language pause/resume message sent for Gemini preview."""
+
+    message: str = Field(min_length=1, max_length=500)
+
+    @field_validator("message")
+    @classmethod
+    def strip_non_empty_ai_message(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Message must not be empty.")
+        return cleaned
+
+
+class AiPausePreviewResponse(BaseModel):
+    """Validated preview returned to the UI before customer/owner confirmation."""
+
+    intent: Literal["pause", "resume", "unclear"]
+    pause_start_date: date | None = None
+    pause_end_date: date | None = None
+    is_indefinite_pause: bool = False
+    resume_date: date | None = None
+    needs_clarification: bool = False
+    clarification_question: str | None = None
+    can_confirm: bool = False
+    validation_error: str | None = None
+    target_pause_summary: str | None = None
+
+
+class AiPauseConfirmRequest(BaseModel):
+    """Explicit confirmation payload to apply a previewed pause or resume."""
+
+    original_message: str = Field(min_length=1, max_length=500)
+    intent: Literal["pause", "resume"]
+    pause_start_date: date | None = None
+    pause_end_date: date | None = None
+    is_indefinite_pause: bool = False
+    resume_date: date | None = None
+
+    @field_validator("original_message")
+    @classmethod
+    def strip_non_empty_confirm_message(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("original_message must not be empty.")
+        return cleaned
+
+
+class AiPauseConfirmResponse(BaseModel):
+    """Response after atomically saving a confirmed AI pause or resume."""
+
+    intent: Literal["pause", "resume"]
+    pause: "PauseOut"
+    message_id: uuid.UUID
+
+
+class OwnerWhatsappPreviewRequest(BaseModel):
+    """Owner request to extract pause/resume dates from a pasted WhatsApp message."""
+
+    household_id: uuid.UUID
+    message: str = Field(min_length=1, max_length=500)
+
+    @field_validator("message")
+    @classmethod
+    def strip_non_empty_whatsapp_message(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Message must not be empty.")
+        return cleaned
+
+
+class OwnerWhatsappConfirmRequest(AiPauseConfirmRequest):
+    """Owner confirmation payload for a selected household."""
+
+    household_id: uuid.UUID
+
+
 class PauseOut(BaseModel):
     """Pause period record."""
 
