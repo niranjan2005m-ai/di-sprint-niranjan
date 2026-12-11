@@ -14,6 +14,18 @@ BUSINESS_TIMEZONE = ZoneInfo(BUSINESS_TIMEZONE_NAME)
 ROOT_DIR = Path(__file__).resolve().parents[2]
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 
+MIN_JWT_SECRET_LENGTH = 32
+PLACEHOLDER_JWT_SECRETS = {
+    "",
+    "replace-with-a-strong-random-secret",
+    "changeme",
+    "change-me",
+    "secret",
+    "your-secret-key",
+    "supersecret",
+    "jwt-secret",
+}
+
 
 def normalize_database_url(url: str) -> str:
     """Normalize PostgreSQL URLs to use the psycopg v3 SQLAlchemy dialect."""
@@ -25,10 +37,30 @@ def normalize_database_url(url: str) -> str:
     return cleaned
 
 
+def validate_jwt_secret(secret: str) -> str:
+    """Ensure JWT_SECRET_KEY is configured with a strong non-placeholder secret."""
+    cleaned = (secret or "").strip()
+    lowered = cleaned.lower()
+    if (
+        not cleaned
+        or lowered in PLACEHOLDER_JWT_SECRETS
+        or lowered.startswith("replace-with-")
+        or len(cleaned) < MIN_JWT_SECRET_LENGTH
+    ):
+        raise RuntimeError(
+            "JWT_SECRET_KEY must be set to a strong random secret (>= 32 characters) "
+            "and must not be a placeholder value."
+        )
+    return cleaned
+
+
 class Settings(BaseSettings):
     """Application settings loaded from environment variables or .env files."""
 
     database_url: str = ""
+    jwt_secret_key: str = ""
+    jwt_algorithm: str = "HS256"
+    jwt_expire_hours: int = 24
     cors_origins: str = "http://localhost:5173"
 
     model_config = SettingsConfigDict(

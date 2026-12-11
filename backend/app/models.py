@@ -145,6 +145,7 @@ class Message(Base):
         index=True,
         nullable=True,
     )
+    delivery_date: Mapped[date | None] = mapped_column(Date, index=True, nullable=True)
     message: Mapped[str] = mapped_column(Text, nullable=False)
     message_type: Mapped[str] = mapped_column(String(30), nullable=False)
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="open")

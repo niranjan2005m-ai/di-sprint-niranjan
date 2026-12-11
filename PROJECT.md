@@ -53,7 +53,7 @@ Gokula MilkFlow digitizes these operations into a simple, reliable web applicati
    - Unique constraint on `(household_id, delivery_date)`.
    - CHECK constraint: when `status = 'not_delivered'`, `not_delivered_reason` must be non-null and non-empty (`length(trim(not_delivered_reason)) > 0`).
 4. **`messages`**
-   - `id` (UUID PK), `household_id` (FK -> `households.id`), `delivery_id` (nullable FK -> `deliveries.id`), `message`, `message_type`, `status`, `created_at` (`TIMESTAMPTZ`).
+   - `id` (UUID PK), `household_id` (FK -> `households.id`), `delivery_id` (nullable FK -> `deliveries.id`), `delivery_date` (nullable `DATE`, indexed via `ix_messages_delivery_date`), `message`, `message_type`, `status`, `created_at` (`TIMESTAMPTZ`).
 5. **`pause_periods`**
    - `id` (UUID PK), `household_id` (FK -> `households.id`), `start_date` (`DATE`), `end_date` (nullable `DATE`, `>= start_date`), `created_at` (`TIMESTAMPTZ`), `created_by` (FK -> `users.id`), `message_id` (nullable FK -> `messages.id`), `cancelled_at` (nullable `TIMESTAMPTZ`).
 6. **`delivery_corrections`**

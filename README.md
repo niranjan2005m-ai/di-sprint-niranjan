@@ -7,13 +7,12 @@ Gokula MilkFlow digitizes daily morning milk deliveries, pause management, custo
 
 See [PROJECT.md](./PROJECT.md) for the complete system specification, database schema, business rules, and phase roadmap.
 
-## Current Status: Phase 1 — Project Foundation
+## Current Status: Phase 2 — Authentication, Dashboards, and Business APIs
 
-- 6 SQLAlchemy models (`households`, `users`, `deliveries`, `messages`, `pause_periods`, `delivery_corrections`)
-- PostgreSQL Session Pooler configuration + Row Level Security (`ENABLE ROW LEVEL SECURITY` with no policies)
-- Idempotent `seed.py` script for November & December 2026 demo data
-- FastAPI `GET /health` endpoint performing a real `SELECT 1` database check
-- React + Vite + Tailwind CSS health status page connected to `GET /health`
+- Phase 1 foundation preserved (`GET /health`, React `/health` page, 6 SQLAlchemy models, PostgreSQL Session Pooler + RLS, idempotent `seed.py`)
+- JWT authentication (`POST /auth/login`, `GET /auth/me`) with mandatory `JWT_SECRET_KEY` and PostgreSQL-backed role checks
+- Role-based FastAPI APIs & React dashboards for Customer, Delivery Staff (today's route only), and Dairy Owner
+- Pause/resume 9 PM `Asia/Kolkata` cutoff, missed-delivery reporting (`messages.delivery_date`), owner corrections & immutable audit trail, and dynamic integer-paise monthly billing
 
 ## Local Setup
 
@@ -26,6 +25,7 @@ cp .env.example .env
 ```
 
 - `DATABASE_URL`: Supabase PostgreSQL **Session Pooler** URL (port `5432`, `sslmode=require`)
+- `JWT_SECRET_KEY`: Strong random secret (`>= 32` characters, never a placeholder)
 - `CORS_ORIGINS`: `http://localhost:5173`
 - `VITE_API_BASE_URL`: `http://localhost:8000`
 
@@ -40,6 +40,7 @@ python -m venv .venv
 # macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
 python init_db.py
+python migrate_phase2.py
 python seed.py
 uvicorn app.main:app --reload --port 8000
 ```
@@ -56,6 +57,7 @@ pytest
 ```bash
 cd frontend
 npm install
+npm test
 npm run dev
 ```
 
