@@ -22,15 +22,27 @@ def test_owner_tomorrow_milk_requirement_excludes_paused_and_inactive(client, se
     seeded_db.commit()
 
     owner_headers = _login(client, "0000000901", "9999")
-    resp = client.get("/owner/dashboard", headers=owner_headers)
+    resp = client.get("/owner/dashboard?month=2026-11", headers=owner_headers)
     assert resp.status_code == 200
     data = resp.json()
 
     # Tomorrow is Dec 12: Khan (1000 ml) is paused Dec 10-12, Thomas (500 ml) is inactive.
     # Total seeded daily ml = 9500 - 1000 - 500 = 8000 ml across 6 households.
+    assert data["active_household_count"] == 7
+    assert data["total_monthly_bill_paise"] == 1_534_400
     assert data["tomorrow_ist"] == "2026-12-12"
     assert data["tomorrow_total_ml"] == 8000
     assert data["tomorrow_household_count"] == 6
+
+    # Individual household view for Khan in Nov 2026
+    khan = seeded_db.scalar(select(Household).where(Household.household_name == "Khan"))
+    detail_resp = client.get(f"/owner/households/{khan.id}?month=2026-11", headers=owner_headers)
+    assert detail_resp.status_code == 200
+    detail = detail_resp.json()
+    assert detail["monthly_bill"]["total_amount_paise"] == 140_000
+    assert detail["monthly_bill"]["delivered_days"] == 25
+    assert detail["monthly_bill"]["paused_days"] == 5
+    assert len(detail["history"]) == 30
 
 
 def test_owner_resolve_unmarked_and_correct_existing_preserves_audit_and_recalculates_bill(
@@ -127,6 +139,14 @@ def test_owner_views_and_resolves_customer_messages(client, seeded_db, monkeypat
     assert owner_msgs.status_code == 200
     assert len(owner_msgs.json()) == 1
     assert owner_msgs.json()[0]["delivery_date"] == "2026-12-10"
+
+    review_resp = client.patch(
+        f"/owner/messages/{msg_id}",
+        json={"status": "under_review"},
+        headers=owner_headers,
+    )
+    assert review_resp.status_code == 200
+    assert review_resp.json()["status"] == "under_review"
 
     patch_resp = client.patch(
         f"/owner/messages/{msg_id}",

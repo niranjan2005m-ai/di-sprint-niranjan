@@ -1,9 +1,7 @@
 """Customer (household) API routes for dashboard, pauses, history, and messages."""
 
-import calendar
-import re
 import uuid
-from datetime import date, timedelta
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import select
@@ -14,7 +12,6 @@ from app.dependencies import require_roles
 from app.models import Delivery, Household, Message, PausePeriod, User
 from app.schemas import (
     CustomerDashboardResponse,
-    DeliveryHistoryItem,
     HouseholdSummaryOut,
     MessageCreateRequest,
     MessageOut,
@@ -22,29 +19,24 @@ from app.schemas import (
     PauseOut,
     PauseResumeRequest,
 )
-from app.services.billing import build_monthly_bill_summary, calculate_delivery_amount_paise
+from app.services.billing import (
+    build_calendar_days_for_month,
+    build_delivery_history_for_month,
+    build_monthly_bill_summary,
+    parse_year_month,
+)
 from app.services.pauses import create_pause_period, resume_pause_period
-from app.services.status import derive_delivery_status, today_ist
+from app.services.status import (
+    derive_delivery_status,
+    is_household_scheduled_for_date,
+    today_ist,
+)
 
 router = APIRouter(
     prefix="/customer",
     tags=["customer"],
     dependencies=[Depends(require_roles("household"))],
 )
-
-MONTH_PATTERN = re.compile(r"^(\d{4})-(0[1-9]|1[0-2])$")
-
-
-def _parse_year_month(month: str | None, reference_today: date) -> tuple[int, int]:
-    if not month:
-        return reference_today.year, reference_today.month
-    match = MONTH_PATTERN.match(month.strip())
-    if not match:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="month must be in YYYY-MM format.",
-        )
-    return int(match.group(1)), int(match.group(2))
 
 
 def _pause_to_out(pause: PausePeriod) -> PauseOut:
@@ -89,10 +81,11 @@ def get_customer_dashboard(
     current_user: User = Depends(require_roles("household")),
     db: Session = Depends(get_db),
 ) -> CustomerDashboardResponse:
-    """Return customer's delivery status, monthly bill, pauses, history, and messages."""
+    """Return customer's delivery status, tomorrow status, calendar, monthly bill, pauses, and messages."""
     household = _get_customer_household(db, current_user)
     reference_today = today_ist()
-    year, month_num = _parse_year_month(month, reference_today)
+    tomorrow = reference_today + timedelta(days=1)
+    year, month_num = parse_year_month(month, reference_today)
 
     deliveries = list(
         db.scalars(
@@ -126,6 +119,14 @@ def get_customer_dashboard(
         pause_periods=pauses,
         reference_today=reference_today,
     )
+    tomorrow_status = derive_delivery_status(
+        target_date=tomorrow,
+        household=household,
+        delivery_row=None,
+        pause_periods=pauses,
+        reference_today=reference_today,
+    )
+    tomorrow_is_scheduled = is_household_scheduled_for_date(household, tomorrow, pauses)
 
     monthly_bill = build_monthly_bill_summary(
         household=household,
@@ -135,63 +136,26 @@ def get_customer_dashboard(
         pause_periods=pauses,
         reference_today=reference_today,
     )
-
-    _, last_day = calendar.monthrange(year, month_num)
-    month_start = date(year, month_num, 1)
-    month_end = date(year, month_num, last_day)
-    history_end = min(month_end, reference_today)
-
-    history: list[DeliveryHistoryItem] = []
-    if history_end >= month_start:
-        total_days = (history_end - month_start).days + 1
-        for offset in range(total_days - 1, -1, -1):
-            day = month_start + timedelta(days=offset)
-            delivery_row = deliveries_by_date.get(day)
-            derived = derive_delivery_status(
-                target_date=day,
-                household=household,
-                delivery_row=delivery_row,
-                pause_periods=pauses,
-                reference_today=reference_today,
-            )
-            if derived is None:
-                continue
-
-            if delivery_row is not None:
-                amount_paise = (
-                    calculate_delivery_amount_paise(
-                        delivery_row.quantity_ml,
-                        delivery_row.price_per_litre_paise,
-                    )
-                    if delivery_row.status == "delivered"
-                    else 0
-                )
-                history.append(
-                    DeliveryHistoryItem(
-                        delivery_date=day,
-                        status=delivery_row.status,
-                        delivery_id=delivery_row.id,
-                        quantity_ml=delivery_row.quantity_ml,
-                        price_per_litre_paise=delivery_row.price_per_litre_paise,
-                        amount_paise=amount_paise,
-                        not_delivered_reason=delivery_row.not_delivered_reason,
-                    )
-                )
-            else:
-                history.append(
-                    DeliveryHistoryItem(
-                        delivery_date=day,
-                        status=derived,
-                        delivery_id=None,
-                        quantity_ml=household.daily_quantity_ml,
-                        price_per_litre_paise=None,
-                        amount_paise=0,
-                        not_delivered_reason=None,
-                    )
-                )
+    calendar_days = build_calendar_days_for_month(
+        household=household,
+        year=year,
+        month=month_num,
+        deliveries_by_date=deliveries_by_date,
+        pauses=pauses,
+        reference_today=reference_today,
+    )
+    history = build_delivery_history_for_month(
+        household=household,
+        year=year,
+        month=month_num,
+        deliveries_by_date=deliveries_by_date,
+        pauses=pauses,
+        reference_today=reference_today,
+    )
 
     return CustomerDashboardResponse(
         today_ist=reference_today,
+        tomorrow_ist=tomorrow,
         household=HouseholdSummaryOut(
             id=household.id,
             household_name=household.household_name,
@@ -202,8 +166,11 @@ def get_customer_dashboard(
             is_active=household.is_active,
         ),
         today_status=today_status,
+        tomorrow_status=tomorrow_status,
+        tomorrow_is_scheduled=tomorrow_is_scheduled,
         monthly_bill=monthly_bill,
         pauses=[_pause_to_out(p) for p in pauses],
+        calendar_days=calendar_days,
         history=history,
         messages=[_message_to_out(m, household.household_name) for m in messages],
     )

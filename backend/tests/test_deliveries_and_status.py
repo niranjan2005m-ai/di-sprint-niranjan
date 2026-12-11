@@ -39,6 +39,12 @@ def test_staff_route_today_only_excludes_paused_and_inactive(client, seeded_db, 
     assert len(names) == 6
     assert all(item["status"] == "pending" for item in data["items"])
 
+    # Khan appears in paused_households so staff understand why Khan is excluded
+    paused_names = {p["household_name"] for p in data["paused_households"]}
+    assert paused_names == {"Khan"}
+    assert data["paused_households"][0]["pause_start_date"] == "2026-12-10"
+    assert data["paused_households"][0]["pause_end_date"] == "2026-12-12"
+
     # Bhat historical deliveries remain preserved
     bhat_hist_count = seeded_db.scalar(
         select(func.count(Delivery.id)).where(Delivery.household_id == bhat.id)
@@ -157,3 +163,36 @@ def test_derived_statuses_strict_six_values_and_migration_idempotent(db_session,
     sharma.is_active = False
     assert derive_delivery_status(date(2026, 12, 11), sharma, None, [], date(2026, 12, 11)) is None
     assert derive_delivery_status(date(2026, 12, 12), sharma, None, [], date(2026, 12, 11)) is None
+
+
+def test_customer_dashboard_tomorrow_boolean_and_calendar_days(client, seeded_db, monkeypatch):
+    monkeypatch.setattr("app.routers.customer.today_ist", lambda: date(2026, 12, 11))
+    khan_headers = _login(client, "0000000104", "1234")
+    sharma_headers = _login(client, "0000000101", "1234")
+
+    # Khan is paused Dec 10-12 -> tomorrow Dec 12 is paused (is_scheduled=False), Dec 13 is scheduled
+    khan_resp = client.get("/customer/dashboard?month=2026-12", headers=khan_headers)
+    assert khan_resp.status_code == 200
+    khan_data = khan_resp.json()
+    assert khan_data["tomorrow_ist"] == "2026-12-12"
+    assert khan_data["tomorrow_status"] == "paused"
+    assert khan_data["tomorrow_is_scheduled"] is False
+    assert len(khan_data["calendar_days"]) == 31
+
+    dec12 = next(d for d in khan_data["calendar_days"] if d["delivery_date"] == "2026-12-12")
+    dec13 = next(d for d in khan_data["calendar_days"] if d["delivery_date"] == "2026-12-13")
+    assert dec12["status"] == "paused"
+    assert dec12["is_scheduled"] is False
+    assert dec13["status"] is None
+    assert dec13["is_scheduled"] is True
+
+    # Sharma is not paused tomorrow -> tomorrow_status is None, tomorrow_is_scheduled is True
+    sharma_resp = client.get("/customer/dashboard?month=2026-12", headers=sharma_headers)
+    assert sharma_resp.status_code == 200
+    assert sharma_resp.json()["tomorrow_status"] is None
+    assert sharma_resp.json()["tomorrow_is_scheduled"] is True
+
+    # Pre-subscription month shows not_subscribed
+    oct_resp = client.get("/customer/dashboard?month=2026-10", headers=sharma_headers)
+    assert oct_resp.status_code == 200
+    assert all(d["status"] == "not_subscribed" for d in oct_resp.json()["calendar_days"])

@@ -14,6 +14,7 @@ from app.schemas import (
     StaffDashboardResponse,
     StaffDeliveryItem,
     StaffMarkDeliveryRequest,
+    StaffPausedHouseholdItem,
 )
 from app.services.billing import calculate_delivery_amount_paise
 from app.services.status import is_date_paused, is_household_scheduled_for_date, today_ist
@@ -40,12 +41,38 @@ def get_today_staff_deliveries(db: Session = Depends(get_db)) -> StaffDashboardR
     deliveries_by_household = {d.household_id: d for d in today_deliveries}
 
     items: list[StaffDeliveryItem] = []
+    paused_households: list[StaffPausedHouseholdItem] = []
     pending_count = 0
     delivered_count = 0
     not_delivered_count = 0
 
     for household in households:
         hh_pauses = pauses_by_household.get(household.id, [])
+        if household.is_active and today >= household.start_date and is_date_paused(today, hh_pauses):
+            matching_pause = next(
+                (
+                    p
+                    for p in hh_pauses
+                    if p.cancelled_at is None
+                    and p.start_date <= today
+                    and (p.end_date is None or today <= p.end_date)
+                ),
+                None,
+            )
+            if matching_pause is not None:
+                paused_households.append(
+                    StaffPausedHouseholdItem(
+                        household_id=household.id,
+                        household_name=household.household_name,
+                        address=household.address,
+                        landmark=household.landmark,
+                        daily_quantity_ml=household.daily_quantity_ml,
+                        pause_start_date=matching_pause.start_date,
+                        pause_end_date=matching_pause.end_date,
+                    )
+                )
+            continue
+
         if not is_household_scheduled_for_date(household, today, hh_pauses):
             continue
 
@@ -81,6 +108,7 @@ def get_today_staff_deliveries(db: Session = Depends(get_db)) -> StaffDashboardR
         delivered_count=delivered_count,
         not_delivered_count=not_delivered_count,
         items=items,
+        paused_households=paused_households,
     )
 
 

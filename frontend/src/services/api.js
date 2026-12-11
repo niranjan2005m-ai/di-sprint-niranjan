@@ -2,16 +2,21 @@ const rawBaseUrl = import.meta.env.VITE_API_BASE_URL || "http://localhost:8000";
 export const API_BASE_URL = rawBaseUrl.replace(/\/+$/, "");
 
 const TOKEN_KEY = "gokula_milkflow_token";
+let onUnauthorizedCallback = null;
+
+export function setOnUnauthorized(callback) {
+  onUnauthorizedCallback = callback;
+}
 
 export function getStoredToken() {
-  return localStorage.getItem(TOKEN_KEY);
+  return sessionStorage.getItem(TOKEN_KEY);
 }
 
 export function setStoredToken(token) {
   if (token) {
-    localStorage.setItem(TOKEN_KEY, token);
+    sessionStorage.setItem(TOKEN_KEY, token);
   } else {
-    localStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
   }
 }
 
@@ -79,6 +84,9 @@ export async function apiRequest(path, options = {}) {
   }
 
   if (!response.ok) {
+    if (response.status === 401 && path !== "/auth/login" && onUnauthorizedCallback) {
+      onUnauthorizedCallback();
+    }
     const error = new Error(
       (data && data.detail) || `Request failed with HTTP ${response.status}.`
     );
@@ -126,9 +134,14 @@ export const staffApi = {
 };
 
 export const ownerApi = {
-  dashboard: () => apiRequest("/owner/dashboard"),
+  dashboard: (month) =>
+    apiRequest(`/owner/dashboard${month ? `?month=${encodeURIComponent(month)}` : ""}`),
   households: (month) =>
     apiRequest(`/owner/households${month ? `?month=${encodeURIComponent(month)}` : ""}`),
+  householdDetail: (householdId, month) =>
+    apiRequest(
+      `/owner/households/${householdId}${month ? `?month=${encodeURIComponent(month)}` : ""}`
+    ),
   deliveries: (deliveryDate) =>
     apiRequest(
       `/owner/deliveries${deliveryDate ? `?delivery_date=${encodeURIComponent(deliveryDate)}` : ""}`

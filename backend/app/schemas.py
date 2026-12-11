@@ -109,7 +109,7 @@ class MessageOut(BaseModel):
 class MessageStatusUpdateRequest(BaseModel):
     """Owner request to update message status."""
 
-    status: Literal["open", "resolved"]
+    status: Literal["open", "under_review", "resolved"]
 
 
 class MonthlyBillSummary(BaseModel):
@@ -137,6 +137,19 @@ class DeliveryHistoryItem(BaseModel):
     not_delivered_reason: str | None = None
 
 
+class CalendarDayItem(BaseModel):
+    """Calendar cell item for a calendar month using strict 6 statuses + is_scheduled."""
+
+    delivery_date: date
+    status: Literal["delivered", "not_delivered", "paused", "pending", "unmarked", "not_subscribed"] | None = None
+    is_scheduled: bool = False
+    delivery_id: uuid.UUID | None = None
+    quantity_ml: int
+    price_per_litre_paise: int | None = None
+    amount_paise: int = 0
+    not_delivered_reason: str | None = None
+
+
 class HouseholdSummaryOut(BaseModel):
     """Basic household profile."""
 
@@ -153,12 +166,28 @@ class CustomerDashboardResponse(BaseModel):
     """Customer dashboard response payload."""
 
     today_ist: date
+    tomorrow_ist: date
     household: HouseholdSummaryOut
     today_status: Literal["delivered", "not_delivered", "paused", "pending", "unmarked", "not_subscribed"] | None
+    tomorrow_status: Literal["paused", "not_subscribed"] | None = None
+    tomorrow_is_scheduled: bool
     monthly_bill: MonthlyBillSummary
     pauses: list[PauseOut]
+    calendar_days: list[CalendarDayItem]
     history: list[DeliveryHistoryItem]
     messages: list[MessageOut]
+
+
+class StaffPausedHouseholdItem(BaseModel):
+    """Household excluded from today's active staff route due to an active pause."""
+
+    household_id: uuid.UUID
+    household_name: str
+    address: str
+    landmark: str | None = None
+    daily_quantity_ml: int
+    pause_start_date: date
+    pause_end_date: date | None = None
 
 
 class StaffDeliveryItem(BaseModel):
@@ -184,6 +213,7 @@ class StaffDashboardResponse(BaseModel):
     delivered_count: int
     not_delivered_count: int
     items: list[StaffDeliveryItem]
+    paused_households: list[StaffPausedHouseholdItem] = Field(default_factory=list)
 
 
 class StaffMarkDeliveryRequest(BaseModel):
@@ -293,11 +323,23 @@ class TomorrowRequirementHousehold(BaseModel):
     daily_quantity_ml: int
 
 
+class OwnerHouseholdDetailResponse(BaseModel):
+    """Detailed monthly view for a single household on the owner dashboard."""
+
+    today_ist: date
+    household: HouseholdSummaryOut
+    monthly_bill: MonthlyBillSummary
+    pauses: list[PauseOut]
+    history: list[DeliveryHistoryItem]
+
+
 class OwnerDashboardResponse(BaseModel):
     """Owner summary dashboard payload."""
 
     today_ist: date
     tomorrow_ist: date
+    active_household_count: int
+    total_monthly_bill_paise: int
     tomorrow_total_ml: int
     tomorrow_household_count: int
     tomorrow_households: list[TomorrowRequirementHousehold]

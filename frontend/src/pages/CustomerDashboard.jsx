@@ -1,10 +1,20 @@
 import { useCallback, useEffect, useState } from "react";
+import AlertBanner from "../components/AlertBanner";
+import ConfirmDialog from "../components/ConfirmDialog";
+import DeliveryCalendar from "../components/DeliveryCalendar";
 import StatusBadge from "../components/StatusBadge";
+import SummaryStatCard from "../components/SummaryStatCard";
 import {
   customerApi,
   formatLitresFromMl,
   formatRupeesFromPaise,
 } from "../services/api";
+
+const MESSAGE_STATUS_STYLES = {
+  open: "bg-amber-100 text-amber-800",
+  under_review: "bg-sky-100 text-sky-800",
+  resolved: "bg-emerald-100 text-emerald-800",
+};
 
 export default function CustomerDashboard() {
   const [selectedMonth, setSelectedMonth] = useState("");
@@ -13,12 +23,19 @@ export default function CustomerDashboard() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  // Pause form state
+  // Selected calendar date & complaint drawer state
+  const [selectedDate, setSelectedDate] = useState("");
+  const [complaintOpen, setComplaintOpen] = useState(false);
+  const [complaintText, setComplaintText] = useState("");
+
+  // Pause & resume state
   const [pauseStart, setPauseStart] = useState("");
   const [pauseEnd, setPauseEnd] = useState("");
   const [resumeDateMap, setResumeDateMap] = useState({});
+  const [confirmState, setConfirmState] = useState(null);
+  const [actionBusy, setActionBusy] = useState(false);
 
-  // Message / missed-delivery form state
+  // General message state
   const [messageType, setMessageType] = useState("missed_delivery");
   const [reportDate, setReportDate] = useState("");
   const [reportDeliveryId, setReportDeliveryId] = useState("");
@@ -34,21 +51,26 @@ export default function CustomerDashboard() {
         const ym = `${res.monthly_bill.year}-${String(res.monthly_bill.month).padStart(2, "0")}`;
         setSelectedMonth(ym);
       }
-      if (!reportDate && res.today_ist) {
-        setReportDate(res.today_ist);
-      }
+      setSelectedDate((prev) => {
+        if (prev && res.calendar_days.some((d) => d.delivery_date === prev)) {
+          return prev;
+        }
+        const todayMatch = res.calendar_days.find((d) => d.delivery_date === res.today_ist);
+        return todayMatch ? todayMatch.delivery_date : res.calendar_days[0]?.delivery_date || "";
+      });
+      setReportDate((prev) => prev || res.today_ist);
     } catch (err) {
       setError(err.message || "Failed to load customer dashboard.");
     } finally {
       setLoading(false);
     }
-  }, [reportDate]);
+  }, []);
 
   useEffect(() => {
     loadDashboard(selectedMonth || undefined);
-  }, [selectedMonth]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [selectedMonth, loadDashboard]);
 
-  async function handleCreatePause(event) {
+  function requestPauseConfirmation(event) {
     event.preventDefault();
     setError("");
     setNotice("");
@@ -56,31 +78,86 @@ export default function CustomerDashboard() {
       setError("Please select a pause start date.");
       return;
     }
+    if (pauseEnd && pauseEnd < pauseStart) {
+      setError("Pause end date cannot be earlier than start date.");
+      return;
+    }
+    const rangeLabel = pauseEnd ? `${pauseStart} to ${pauseEnd}` : `starting ${pauseStart} until resumed`;
+    setConfirmState({
+      title: "Confirm Pause Schedule",
+      message: `Pause milk delivery ${rangeLabel}? Changes must be submitted by 9:00 PM IST on the previous day.`,
+      confirmLabel: "Confirm Pause",
+      variant: "primary",
+      action: async () => {
+        await customerApi.createPause(pauseStart, pauseEnd || null);
+        setPauseStart("");
+        setPauseEnd("");
+        setNotice("Pause period scheduled.");
+        await loadDashboard(selectedMonth);
+      },
+    });
+  }
+
+  function requestResumeConfirmation(pause) {
+    setError("");
+    setNotice("");
+    const resumeDate = resumeDateMap[pause.id];
+    if (!resumeDate) {
+      setError("Please select a resume date before confirming.");
+      return;
+    }
+    setConfirmState({
+      title: "Confirm Resume Delivery",
+      message: `Resume milk delivery on ${resumeDate} for pause starting ${pause.start_date}?`,
+      confirmLabel: "Confirm Resume",
+      variant: "primary",
+      action: async () => {
+        await customerApi.resumePause(pause.id, resumeDate);
+        setNotice("Delivery schedule updated.");
+        await loadDashboard(selectedMonth);
+      },
+    });
+  }
+
+  async function runConfirmedAction() {
+    if (!confirmState) return;
+    setActionBusy(true);
+    setError("");
     try {
-      await customerApi.createPause(pauseStart, pauseEnd || null);
-      setPauseStart("");
-      setPauseEnd("");
-      setNotice("Pause period scheduled.");
-      await loadDashboard(selectedMonth);
+      await confirmState.action();
+      setConfirmState(null);
     } catch (err) {
-      setError(err.message || "Could not schedule pause.");
+      setError(err.message || "Action failed.");
+      setConfirmState(null);
+    } finally {
+      setActionBusy(false);
     }
   }
 
-  async function handleResumePause(pauseId) {
-    setError("");
-    setNotice("");
-    const resumeDate = resumeDateMap[pauseId];
-    if (!resumeDate) {
-      setError("Please select a resume date.");
+  async function handleCalendarComplaintSubmit(event) {
+    event.preventDefault();
+    if (!selectedDay || !complaintText.trim()) {
+      setError("Please describe what happened with the delivery.");
       return;
     }
+    setActionBusy(true);
+    setError("");
+    setNotice("");
     try {
-      await customerApi.resumePause(pauseId, resumeDate);
-      setNotice("Pause updated for resume date.");
+      await customerApi.createMessage({
+        message_type: "missed_delivery",
+        delivery_date: selectedDay.delivery_date,
+        delivery_id: selectedDay.delivery_id || null,
+        message: complaintText.trim(),
+      });
+      setComplaintText("");
+      setComplaintOpen(false);
+      setNotice(`Complaint submitted for ${selectedDay.delivery_date}.`);
       await loadDashboard(selectedMonth);
     } catch (err) {
-      setError(err.message || "Could not resume pause.");
+      setError(err.message || "Could not submit complaint.");
+    } finally {
+      setActionBusy(false);
     }
   }
 
@@ -93,10 +170,9 @@ export default function CustomerDashboard() {
       return;
     }
     if (messageType === "missed_delivery" && !reportDate) {
-      setError("Please choose the delivery date for the missed delivery report.");
+      setError("Please select a delivery date for your missed-delivery report.");
       return;
     }
-
     try {
       await customerApi.createMessage({
         message_type: messageType,
@@ -106,7 +182,7 @@ export default function CustomerDashboard() {
       });
       setMessageText("");
       setReportDeliveryId("");
-      setNotice("Your message has been sent to Gokula Fresh Dairy.");
+      setNotice("Message sent to Gokula Fresh Dairy.");
       await loadDashboard(selectedMonth);
     } catch (err) {
       setError(err.message || "Could not send message.");
@@ -115,86 +191,218 @@ export default function CustomerDashboard() {
 
   if (loading && !data) {
     return (
-      <main className="mx-auto max-w-5xl px-4 py-8 text-sm text-slate-600">
+      <main className="mx-auto max-w-6xl px-4 py-8 text-sm text-slate-600">
         Loading customer dashboard...
       </main>
     );
   }
 
+  const selectedDay =
+    data?.calendar_days?.find((d) => d.delivery_date === selectedDate) || null;
+
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-4 py-8">
-      {error ? (
-        <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-          {error}
-        </div>
-      ) : null}
-      {notice ? (
-        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          {notice}
-        </div>
-      ) : null}
+    <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:py-8">
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.title || ""}
+        message={confirmState?.message || ""}
+        confirmLabel={confirmState?.confirmLabel || "Confirm"}
+        variant={confirmState?.variant || "primary"}
+        busy={actionBusy}
+        onConfirm={runConfirmedAction}
+        onCancel={() => setConfirmState(null)}
+      />
+
+      <AlertBanner type="error" message={error} onDismiss={() => setError("")} />
+      <AlertBanner type="success" message={notice} onDismiss={() => setNotice("")} />
 
       {data ? (
         <>
           {/* Summary cards */}
-          <section className="grid gap-4 md:grid-cols-3">
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-              <p className="text-xs font-medium uppercase text-slate-500">Household</p>
-              <h1 className="mt-1 text-xl font-bold text-slate-900">
-                {data.household.household_name}
-              </h1>
-              <p className="mt-1 text-xs text-slate-600">{data.household.address}</p>
-              <p className="mt-2 text-sm font-medium text-slate-800">
-                Daily: {formatLitresFromMl(data.household.daily_quantity_ml)}
-              </p>
-            </div>
+          <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <SummaryStatCard
+              label="Household"
+              value={data.household.household_name}
+              subtext={`${data.household.address}${data.household.landmark ? ` (${data.household.landmark})` : ""}`}
+            />
 
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-              <p className="text-xs font-medium uppercase text-slate-500">
-                Today ({data.today_ist})
+            <SummaryStatCard
+              label="Daily Milk Quantity"
+              value={formatLitresFromMl(data.household.daily_quantity_ml)}
+              subtext={`Subscribed since ${data.household.start_date}`}
+            />
+
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <p className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                Tomorrow ({data.tomorrow_ist})
               </p>
               <div className="mt-2">
-                {data.today_status ? (
-                  <StatusBadge status={data.today_status} />
+                {data.tomorrow_status ? (
+                  <StatusBadge status={data.tomorrow_status} />
+                ) : data.tomorrow_is_scheduled ? (
+                  <span className="inline-flex items-center rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800">
+                    Scheduled for delivery
+                  </span>
                 ) : (
                   <span className="text-sm text-slate-500">Subscription inactive</span>
                 )}
               </div>
-              <p className="mt-3 text-xs text-slate-500">
-                Started: {data.household.start_date}
+              <p className="mt-2 text-xs text-slate-500">
+                Today ({data.today_ist}):{" "}
+                {data.today_status ? <StatusBadge status={data.today_status} /> : "Inactive"}
               </p>
             </div>
 
-            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 shadow-sm">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-medium uppercase text-slate-500">Monthly Bill</p>
+                <p className="text-xs font-medium uppercase tracking-wide text-emerald-900">
+                  Running Bill
+                </p>
                 <input
                   type="month"
                   aria-label="Select billing month"
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="rounded border border-slate-300 px-2 py-1 text-xs"
+                  className="rounded border border-emerald-300 bg-white px-2 py-0.5 text-xs"
                 />
               </div>
-              <p className="mt-2 text-2xl font-bold text-emerald-700">
+              <p className="mt-1 text-2xl font-bold text-emerald-900">
                 {formatRupeesFromPaise(data.monthly_bill.total_amount_paise)}
               </p>
-              <p className="mt-1 text-xs text-slate-600">
-                {formatLitresFromMl(data.monthly_bill.total_delivered_ml)} delivered ·{" "}
-                {data.monthly_bill.delivered_days}d delivered, {data.monthly_bill.paused_days}d paused
+              <p className="mt-1 text-xs text-emerald-800">
+                {formatLitresFromMl(data.monthly_bill.total_delivered_ml)} ·{" "}
+                {data.monthly_bill.delivered_days} delivered, {data.monthly_bill.paused_days} paused
               </p>
             </div>
           </section>
 
-          {/* Pause & Resume */}
+          {/* Delivery Calendar + Selected Date Details */}
+          <section className="grid gap-6 lg:grid-cols-3">
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-2">
+              <div className="mb-4 flex items-center justify-between">
+                <h2 className="text-base font-semibold text-slate-900">
+                  Delivery Calendar ({selectedMonth})
+                </h2>
+                <span className="text-xs text-slate-500">Tap any date for details</span>
+              </div>
+              <DeliveryCalendar
+                calendarDays={data.calendar_days}
+                selectedDate={selectedDate}
+                onSelectDate={(dayItem) => {
+                  setSelectedDate(dayItem.delivery_date);
+                  setComplaintOpen(false);
+                  setComplaintText("");
+                }}
+              />
+            </div>
+
+            <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h2 className="text-base font-semibold text-slate-900">Selected Date Details</h2>
+              {selectedDay ? (
+                <div className="mt-3 space-y-3 text-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-xs text-slate-600">
+                      {selectedDay.delivery_date}
+                    </span>
+                    {selectedDay.status ? (
+                      <StatusBadge status={selectedDay.status} />
+                    ) : selectedDay.is_scheduled ? (
+                      <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                        Upcoming delivery
+                      </span>
+                    ) : (
+                      <span className="text-xs text-slate-500">Inactive</span>
+                    )}
+                  </div>
+
+                  <div className="rounded-lg bg-slate-50 p-3 text-xs space-y-1.5">
+                    <p>
+                      <span className="text-slate-500">Quantity:</span>{" "}
+                      <span className="font-semibold text-slate-800">
+                        {formatLitresFromMl(selectedDay.quantity_ml)}
+                      </span>
+                    </p>
+                    <p>
+                      <span className="text-slate-500">Charge:</span>{" "}
+                      <span className="font-semibold text-slate-800">
+                        {selectedDay.status === "delivered"
+                          ? formatRupeesFromPaise(selectedDay.amount_paise)
+                          : "₹0.00"}
+                      </span>
+                    </p>
+                    {selectedDay.not_delivered_reason ? (
+                      <p>
+                        <span className="text-slate-500">Reason:</span>{" "}
+                        <span className="text-rose-700">{selectedDay.not_delivered_reason}</span>
+                      </p>
+                    ) : null}
+                  </div>
+
+                  {selectedDay.status === "delivered" ? (
+                    <div className="pt-1">
+                      {!complaintOpen ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setComplaintOpen(true);
+                            setComplaintText("I didn't get milk on this date.");
+                          }}
+                          className="w-full rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                        >
+                          I didn&apos;t get milk
+                        </button>
+                      ) : (
+                        <form onSubmit={handleCalendarComplaintSubmit} className="space-y-2">
+                          <label
+                            htmlFor="calendar-complaint-text"
+                            className="block text-xs font-medium text-slate-700"
+                          >
+                            Complaint for {selectedDay.delivery_date}
+                          </label>
+                          <textarea
+                            id="calendar-complaint-text"
+                            rows={2}
+                            value={complaintText}
+                            onChange={(e) => setComplaintText(e.target.value)}
+                            className="w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs"
+                          />
+                          <div className="flex gap-2">
+                            <button
+                              type="submit"
+                              disabled={actionBusy}
+                              className="rounded-lg bg-rose-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-800"
+                            >
+                              Submit Complaint
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setComplaintOpen(false)}
+                              className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs text-slate-600"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        </form>
+                      )}
+                    </div>
+                  ) : null}
+                </div>
+              ) : (
+                <p className="mt-3 text-xs text-slate-500">Select a date from the calendar.</p>
+              )}
+            </div>
+          </section>
+
+          {/* Pause / Resume & Message Forms */}
           <section className="grid gap-6 md:grid-cols-2">
             <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-              <h2 className="text-base font-semibold text-slate-900">Pause Milk Delivery</h2>
+              <h2 className="text-base font-semibold text-slate-900">Pause & Resume Deliveries</h2>
               <p className="mt-1 text-xs text-slate-500">
-                Cutoff: changes affecting a delivery date must be submitted by 9:00 PM IST the previous day.
+                Changes affecting a delivery date must be submitted before 9:00 PM IST the previous day.
               </p>
-              <form onSubmit={handleCreatePause} className="mt-4 space-y-3">
-                <div className="grid grid-cols-2 gap-3">
+
+              <form onSubmit={requestPauseConfirmation} className="mt-4 space-y-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label htmlFor="pause-start" className="block text-xs font-medium text-slate-700">
                       Start Date
@@ -229,9 +437,9 @@ export default function CustomerDashboard() {
               </form>
 
               <div className="mt-5 space-y-2">
-                <h3 className="text-xs font-semibold uppercase text-slate-500">Pause History</h3>
+                <h3 className="text-xs font-semibold uppercase text-slate-500">Pause Periods</h3>
                 {data.pauses.length === 0 ? (
-                  <p className="text-xs text-slate-500">No pauses recorded.</p>
+                  <p className="text-xs text-slate-500">No pauses scheduled.</p>
                 ) : (
                   data.pauses.map((pause) => (
                     <div
@@ -261,7 +469,7 @@ export default function CustomerDashboard() {
                           />
                           <button
                             type="button"
-                            onClick={() => handleResumePause(pause.id)}
+                            onClick={() => requestResumeConfirmation(pause)}
                             className="rounded bg-emerald-700 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-800"
                           >
                             Resume
@@ -274,13 +482,12 @@ export default function CustomerDashboard() {
               </div>
             </div>
 
-            {/* Missed Delivery / Message Form */}
             <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
               <h2 className="text-base font-semibold text-slate-900">
-                Report Missed Delivery or Send Message
+                Messages & Missed-Delivery Reports
               </h2>
               <form onSubmit={handleSendMessage} className="mt-4 space-y-3">
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <div>
                     <label htmlFor="msg-type" className="block text-xs font-medium text-slate-700">
                       Type
@@ -305,9 +512,9 @@ export default function CustomerDashboard() {
                       type="date"
                       value={reportDate}
                       onChange={(e) => {
-                        const chosenDate = e.target.value;
-                        setReportDate(chosenDate);
-                        const match = data.history.find((h) => h.delivery_date === chosenDate);
+                        const chosen = e.target.value;
+                        setReportDate(chosen);
+                        const match = data.history.find((h) => h.delivery_date === chosen);
                         setReportDeliveryId(match?.delivery_id || "");
                       }}
                       className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
@@ -323,7 +530,7 @@ export default function CustomerDashboard() {
                     rows={2}
                     value={messageText}
                     onChange={(e) => setMessageText(e.target.value)}
-                    placeholder="Describe the missed delivery or message..."
+                    placeholder="Write your message or missed delivery details..."
                     className="mt-1 w-full rounded-lg border border-slate-300 px-2.5 py-1.5 text-sm"
                   />
                 </div>
@@ -331,23 +538,28 @@ export default function CustomerDashboard() {
                   type="submit"
                   className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
                 >
-                  Submit Report
+                  Send Message
                 </button>
               </form>
 
               <div className="mt-5 space-y-2">
-                <h3 className="text-xs font-semibold uppercase text-slate-500">Recent Messages</h3>
+                <h3 className="text-xs font-semibold uppercase text-slate-500">Your Messages</h3>
                 {data.messages.length === 0 ? (
-                  <p className="text-xs text-slate-500">No messages sent yet.</p>
+                  <p className="text-xs text-slate-500">No messages submitted yet.</p>
                 ) : (
                   data.messages.map((msg) => (
                     <div key={msg.id} className="rounded-lg border border-slate-200 p-2.5 text-xs">
-                      <div className="flex items-center justify-between">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="font-medium text-slate-800">
-                          {msg.message_type} {msg.delivery_date ? `(${msg.delivery_date})` : ""}
+                          {msg.message_type}
+                          {msg.delivery_date ? ` (${msg.delivery_date})` : ""}
                         </span>
-                        <span className="rounded bg-slate-100 px-2 py-0.5 capitalize text-slate-700">
-                          {msg.status}
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[11px] font-medium capitalize ${
+                            MESSAGE_STATUS_STYLES[msg.status] || "bg-slate-100 text-slate-700"
+                          }`}
+                        >
+                          {msg.status.replace("_", " ")}
                         </span>
                       </div>
                       <p className="mt-1 text-slate-600">{msg.message}</p>
@@ -358,39 +570,47 @@ export default function CustomerDashboard() {
             </div>
           </section>
 
-          {/* Day-by-Day Delivery History */}
+          {/* Day-by-Day Delivery History Table */}
           <section className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 className="text-base font-semibold text-slate-900">Day-by-Day Delivery History</h2>
-            <div className="mt-3 overflow-x-auto">
-              <table className="w-full text-left text-sm">
-                <thead>
-                  <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
-                    <th className="py-2 pr-4">Date</th>
-                    <th className="py-2 pr-4">Status</th>
-                    <th className="py-2 pr-4">Quantity</th>
-                    <th className="py-2 pr-4">Amount</th>
-                    <th className="py-2">Notes</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {data.history.map((item) => (
-                    <tr key={item.delivery_date}>
-                      <td className="py-2 pr-4 font-mono text-xs">{item.delivery_date}</td>
-                      <td className="py-2 pr-4">
-                        <StatusBadge status={item.status} />
-                      </td>
-                      <td className="py-2 pr-4 text-xs">{formatLitresFromMl(item.quantity_ml)}</td>
-                      <td className="py-2 pr-4 text-xs font-medium">
-                        {item.status === "delivered" ? formatRupeesFromPaise(item.amount_paise) : "—"}
-                      </td>
-                      <td className="py-2 text-xs text-slate-500">
-                        {item.not_delivered_reason || "—"}
-                      </td>
+            {data.history.length === 0 ? (
+              <p className="mt-3 text-xs text-slate-500">No delivery history for this month.</p>
+            ) : (
+              <div className="mt-3 overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-xs uppercase text-slate-500">
+                      <th className="py-2 pr-4">Date</th>
+                      <th className="py-2 pr-4">Status</th>
+                      <th className="py-2 pr-4">Quantity</th>
+                      <th className="py-2 pr-4">Amount</th>
+                      <th className="py-2">Notes</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {data.history.map((item) => (
+                      <tr key={item.delivery_date}>
+                        <td className="py-2 pr-4 font-mono text-xs">{item.delivery_date}</td>
+                        <td className="py-2 pr-4">
+                          <StatusBadge status={item.status} />
+                        </td>
+                        <td className="py-2 pr-4 text-xs">
+                          {formatLitresFromMl(item.quantity_ml)}
+                        </td>
+                        <td className="py-2 pr-4 text-xs font-medium">
+                          {item.status === "delivered"
+                            ? formatRupeesFromPaise(item.amount_paise)
+                            : "—"}
+                        </td>
+                        <td className="py-2 text-xs text-slate-500">
+                          {item.not_delivered_reason || "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
         </>
       ) : null}

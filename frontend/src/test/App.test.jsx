@@ -36,17 +36,21 @@ function mockFetch(routes) {
 }
 
 afterEach(() => {
+  sessionStorage.clear();
   localStorage.clear();
   vi.restoreAllMocks();
 });
 
-describe("Phase 2 Frontend Dashboards & Auth", () => {
-  it("redirects / to /login and renders LoginPage via App router", async () => {
+describe("Phase 3 Frontend Dashboards & Auth", () => {
+  it("redirects / to /login and renders LoginPage with 3 demo buttons", async () => {
     window.history.pushState({}, "", "/");
     render(<App />);
 
     expect(await screen.findByText("Sign in to MilkFlow")).toBeInTheDocument();
     expect(window.location.pathname).toBe("/login");
+    expect(screen.getByText("Household customer (Sharma)")).toBeInTheDocument();
+    expect(screen.getByText("Delivery staff")).toBeInTheDocument();
+    expect(screen.getByText("Owner")).toBeInTheDocument();
   });
 
   it("preserves /health route via App router", async () => {
@@ -93,21 +97,37 @@ describe("Phase 2 Frontend Dashboards & Auth", () => {
       </MemoryRouter>
     );
 
-    fireEvent.change(screen.getByLabelText("Phone Identifier"), {
+    fireEvent.change(screen.getByLabelText("Phone Number"), {
       target: { value: "0000000101" },
     });
     fireEvent.change(screen.getByLabelText("PIN"), {
       target: { value: "0000" },
     });
-    fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
+    fireEvent.click(screen.getByRole("button", { name: "Login" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Invalid phone identifier or PIN.");
   });
 
-  it("renders CustomerDashboard with monthly bill and strict 6-status history", async () => {
+  it("renders CustomerDashboard calendar, tomorrow status, and 'I didn't get milk' action", async () => {
+    const postMsg = vi.fn(() => ({
+      status: 201,
+      body: {
+        id: "m-1",
+        household_id: "hh-1",
+        household_name: "Sharma",
+        delivery_id: "del-10",
+        delivery_date: "2026-12-10",
+        message: "I didn't get milk on this date.",
+        message_type: "missed_delivery",
+        status: "open",
+        created_at: "2026-12-11T08:00:00Z",
+      },
+    }));
+
     mockFetch({
       "GET /customer/dashboard": {
         today_ist: "2026-12-11",
+        tomorrow_ist: "2026-12-12",
         household: {
           id: "hh-1",
           household_name: "Sharma",
@@ -118,6 +138,8 @@ describe("Phase 2 Frontend Dashboards & Auth", () => {
           is_active: true,
         },
         today_status: "pending",
+        tomorrow_status: null,
+        tomorrow_is_scheduled: true,
         monthly_bill: {
           year: 2026,
           month: 12,
@@ -129,6 +151,38 @@ describe("Phase 2 Frontend Dashboards & Auth", () => {
           total_amount_paise: 56000,
         },
         pauses: [],
+        calendar_days: [
+          {
+            delivery_date: "2026-12-10",
+            status: "delivered",
+            is_scheduled: false,
+            delivery_id: "del-10",
+            quantity_ml: 1000,
+            price_per_litre_paise: 5600,
+            amount_paise: 5600,
+            not_delivered_reason: null,
+          },
+          {
+            delivery_date: "2026-12-11",
+            status: "pending",
+            is_scheduled: false,
+            delivery_id: null,
+            quantity_ml: 1000,
+            price_per_litre_paise: null,
+            amount_paise: 0,
+            not_delivered_reason: null,
+          },
+          {
+            delivery_date: "2026-12-12",
+            status: null,
+            is_scheduled: true,
+            delivery_id: null,
+            quantity_ml: 1000,
+            price_per_litre_paise: null,
+            amount_paise: 0,
+            not_delivered_reason: null,
+          },
+        ],
         history: [
           {
             delivery_date: "2026-12-11",
@@ -151,6 +205,7 @@ describe("Phase 2 Frontend Dashboards & Auth", () => {
         ],
         messages: [],
       },
+      "POST /customer/messages": postMsg,
     });
 
     render(
@@ -161,11 +216,19 @@ describe("Phase 2 Frontend Dashboards & Auth", () => {
 
     expect(await screen.findByText("Sharma")).toBeInTheDocument();
     expect(screen.getByText("₹560.00")).toBeInTheDocument();
-    expect(screen.getAllByText("Pending").length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByText("Delivered")).toBeInTheDocument();
+    expect(screen.getByText("Scheduled for delivery")).toBeInTheDocument();
+
+    // Select delivered date Dec 10 and trigger "I didn't get milk"
+    fireEvent.click(screen.getByRole("button", { name: "Select 2026-12-10" }));
+    fireEvent.click(screen.getByRole("button", { name: "I didn't get milk" }));
+    fireEvent.click(screen.getByRole("button", { name: "Submit Complaint" }));
+
+    await waitFor(() => {
+      expect(postMsg).toHaveBeenCalledTimes(1);
+    });
   });
 
-  it("validates non-empty reason on StaffDashboard when marking not delivered", async () => {
+  it("renders StaffDashboard paused households and validates not-delivered reason", async () => {
     mockFetch({
       "GET /staff/deliveries": {
         delivery_date: "2026-12-11",
@@ -183,6 +246,17 @@ describe("Phase 2 Frontend Dashboards & Auth", () => {
             status: "pending",
           },
         ],
+        paused_households: [
+          {
+            household_id: "hh-4",
+            household_name: "Khan",
+            address: "42, 8th Main, Vijayanagar",
+            landmark: "Near Double Road",
+            daily_quantity_ml: 1000,
+            pause_start_date: "2026-12-10",
+            pause_end_date: "2026-12-12",
+          },
+        ],
       },
     });
 
@@ -193,7 +267,10 @@ describe("Phase 2 Frontend Dashboards & Auth", () => {
     );
 
     expect(await screen.findByText("Sharma")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Mark Not Delivered" }));
+    expect(screen.getByText("Paused Households Excluded Today (1)")).toBeInTheDocument();
+    expect(screen.getByText("Khan")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Not Delivered" }));
     fireEvent.click(screen.getByRole("button", { name: "Confirm Not Delivered" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
@@ -201,11 +278,13 @@ describe("Phase 2 Frontend Dashboards & Auth", () => {
     );
   });
 
-  it("renders OwnerDashboard tomorrow milk requirement and bills", async () => {
+  it("renders OwnerDashboard totals, individual household view, and inbox actions", async () => {
     mockFetch({
       "GET /owner/dashboard": {
         today_ist: "2026-12-11",
         tomorrow_ist: "2026-12-12",
+        active_household_count: 8,
+        total_monthly_bill_paise: 1534400,
         tomorrow_total_ml: 8500,
         tomorrow_household_count: 7,
         tomorrow_households: [],
@@ -216,11 +295,84 @@ describe("Phase 2 Frontend Dashboards & Auth", () => {
         unmarked_past_count: 0,
         open_messages_count: 1,
       },
-      "GET /owner/households?month=2026-12": [],
+      "GET /owner/dashboard?month=2026-12": {
+        today_ist: "2026-12-11",
+        tomorrow_ist: "2026-12-12",
+        active_household_count: 8,
+        total_monthly_bill_paise: 1534400,
+        tomorrow_total_ml: 8500,
+        tomorrow_household_count: 7,
+        tomorrow_households: [],
+        today_total_active_route: 7,
+        today_delivered_count: 5,
+        today_not_delivered_count: 0,
+        today_pending_count: 2,
+        unmarked_past_count: 0,
+        open_messages_count: 1,
+      },
+      "GET /owner/households?month=2026-12": [
+        {
+          household: {
+            id: "hh-1",
+            household_name: "Sharma",
+            address: "14, 2nd Cross",
+            landmark: "Park",
+            daily_quantity_ml: 1000,
+            start_date: "2026-11-01",
+            is_active: true,
+          },
+          monthly_bill: {
+            year: 2026,
+            month: 12,
+            delivered_days: 10,
+            not_delivered_days: 0,
+            paused_days: 0,
+            unmarked_days: 0,
+            total_delivered_ml: 10000,
+            total_amount_paise: 56000,
+          },
+        },
+      ],
+      "GET /owner/households/hh-1?month=2026-12": {
+        today_ist: "2026-12-11",
+        household: {
+          id: "hh-1",
+          household_name: "Sharma",
+          address: "14, 2nd Cross",
+          landmark: "Park",
+          daily_quantity_ml: 1000,
+          start_date: "2026-11-01",
+          is_active: true,
+        },
+        monthly_bill: {
+          year: 2026,
+          month: 12,
+          delivered_days: 10,
+          not_delivered_days: 0,
+          paused_days: 0,
+          unmarked_days: 0,
+          total_delivered_ml: 10000,
+          total_amount_paise: 56000,
+        },
+        pauses: [],
+        history: [],
+      },
       "GET /owner/deliveries?delivery_date=2026-12-11": [],
       "GET /owner/unmarked": [],
       "GET /owner/corrections": [],
-      "GET /owner/messages": [],
+      "GET /owner/messages": [
+        {
+          id: "m-1",
+          household_id: "hh-1",
+          household_name: "Sharma",
+          delivery_id: null,
+          delivery_date: "2026-12-10",
+          message: "Missed milk",
+          message_type: "missed_delivery",
+          status: "open",
+          created_at: "2026-12-11T08:00:00Z",
+        },
+      ],
     });
 
     render(
@@ -230,6 +382,19 @@ describe("Phase 2 Frontend Dashboards & Auth", () => {
     );
 
     expect(await screen.findByText("8.5 L")).toBeInTheDocument();
-    expect(screen.getByText("7 active non-paused households")).toBeInTheDocument();
+    expect(screen.getByText("₹15,344.00")).toBeInTheDocument();
+
+    // Open individual household view
+    fireEvent.click(screen.getByRole("button", { name: "View Details" }));
+    expect(
+      await screen.findByRole("heading", { name: "Individual Household View" })
+    ).toBeInTheDocument();
+    expect(await screen.findByText("14, 2nd Cross")).toBeInTheDocument();
+
+    // Open inbox and verify Open / Under Review / Resolved buttons
+    fireEvent.click(screen.getByRole("button", { name: "Inbox (1)" }));
+    expect(await screen.findByText("Missed milk")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Under Review" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Resolved" })).toBeInTheDocument();
   });
 });

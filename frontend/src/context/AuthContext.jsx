@@ -1,5 +1,10 @@
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { authApi, getStoredToken, setStoredToken } from "../services/api";
+import {
+  authApi,
+  getStoredToken,
+  setOnUnauthorized,
+  setStoredToken,
+} from "../services/api";
 
 const AuthContext = createContext(null);
 
@@ -13,6 +18,16 @@ export function roleHomePath(role) {
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(Boolean(getStoredToken()));
+
+  const logout = useCallback(() => {
+    setStoredToken(null);
+    setUser(null);
+  }, []);
+
+  useEffect(() => {
+    setOnUnauthorized(() => logout);
+    return () => setOnUnauthorized(null);
+  }, [logout]);
 
   useEffect(() => {
     let active = true;
@@ -45,11 +60,6 @@ export function AuthProvider({ children }) {
     setStoredToken(res.access_token);
     setUser(res.user);
     return res.user;
-  }, []);
-
-  const logout = useCallback(() => {
-    setStoredToken(null);
-    setUser(null);
   }, []);
 
   return (

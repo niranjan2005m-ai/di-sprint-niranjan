@@ -21,10 +21,17 @@ from app.schemas import (
     OwnerDashboardResponse,
     OwnerDeliveryProofItem,
     OwnerHouseholdBillItem,
+    OwnerHouseholdDetailResponse,
     OwnerUnmarkedItem,
+    PauseOut,
     TomorrowRequirementHousehold,
 )
-from app.services.billing import build_monthly_bill_summary, calculate_delivery_amount_paise
+from app.services.billing import (
+    build_delivery_history_for_month,
+    build_monthly_bill_summary,
+    calculate_delivery_amount_paise,
+    parse_year_month,
+)
 from app.services.corrections import apply_owner_correction
 from app.services.status import (
     derive_delivery_status,
@@ -88,10 +95,14 @@ def _find_unmarked_items(
 
 
 @router.get("/dashboard", response_model=OwnerDashboardResponse)
-def get_owner_dashboard(db: Session = Depends(get_db)) -> OwnerDashboardResponse:
-    """Return owner summary including tomorrow's milk requirement and open counts."""
+def get_owner_dashboard(
+    month: str | None = Query(default=None, description="Calendar month in YYYY-MM format"),
+    db: Session = Depends(get_db),
+) -> OwnerDashboardResponse:
+    """Return owner summary including tomorrow's milk requirement and monthly billing total."""
     today = today_ist()
     tomorrow = today + timedelta(days=1)
+    year, month_num = parse_year_month(month, today)
 
     households = list(db.scalars(select(Household).order_by(Household.household_name.asc())))
     pauses = list(db.scalars(select(PausePeriod).where(PausePeriod.cancelled_at.is_(None))))
@@ -101,17 +112,36 @@ def get_owner_dashboard(db: Session = Depends(get_db)) -> OwnerDashboardResponse
     for pause in pauses:
         pauses_by_hh.setdefault(pause.household_id, []).append(pause)
 
+    deliveries_by_hh: dict[uuid.UUID, list[Delivery]] = {}
+    for delivery in deliveries:
+        deliveries_by_hh.setdefault(delivery.household_id, []).append(delivery)
+
     today_deliveries_by_hh = {d.household_id: d for d in deliveries if d.delivery_date == today}
 
     tomorrow_households: list[TomorrowRequirementHousehold] = []
     tomorrow_total_ml = 0
+    active_household_count = 0
+    total_monthly_bill_paise = 0
     today_total_active_route = 0
     today_delivered_count = 0
     today_not_delivered_count = 0
     today_pending_count = 0
 
     for household in households:
+        if household.is_active:
+            active_household_count += 1
+
         hh_pauses = pauses_by_hh.get(household.id, [])
+        hh_bill = build_monthly_bill_summary(
+            household=household,
+            year=year,
+            month=month_num,
+            deliveries=deliveries_by_hh.get(household.id, []),
+            pause_periods=hh_pauses,
+            reference_today=today,
+        )
+        total_monthly_bill_paise += hh_bill.total_amount_paise
+
         if is_household_scheduled_for_date(household, tomorrow, hh_pauses):
             tomorrow_total_ml += household.daily_quantity_ml
             tomorrow_households.append(
@@ -134,12 +164,14 @@ def get_owner_dashboard(db: Session = Depends(get_db)) -> OwnerDashboardResponse
 
     unmarked_items = _find_unmarked_items(households, deliveries, pauses, today)
     open_messages_count = db.scalar(
-        select(func.count(Message.id)).where(Message.status == "open")
+        select(func.count(Message.id)).where(Message.status.in_(["open", "under_review"]))
     ) or 0
 
     return OwnerDashboardResponse(
         today_ist=today,
         tomorrow_ist=tomorrow,
+        active_household_count=active_household_count,
+        total_monthly_bill_paise=total_monthly_bill_paise,
         tomorrow_total_ml=tomorrow_total_ml,
         tomorrow_household_count=len(tomorrow_households),
         tomorrow_households=tomorrow_households,
@@ -206,6 +238,85 @@ def get_owner_households_and_bills(
             )
         )
     return results
+
+
+@router.get("/households/{household_id}", response_model=OwnerHouseholdDetailResponse)
+def get_owner_household_detail(
+    household_id: uuid.UUID,
+    month: str | None = Query(default=None, description="Calendar month in YYYY-MM format"),
+    db: Session = Depends(get_db),
+) -> OwnerHouseholdDetailResponse:
+    """Return a single household's profile, monthly bill breakdown, pauses, and history."""
+    household = db.get(Household, household_id)
+    if household is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Household not found.",
+        )
+
+    today = today_ist()
+    year, month_num = parse_year_month(month, today)
+
+    deliveries = list(
+        db.scalars(
+            select(Delivery)
+            .where(Delivery.household_id == household.id)
+            .order_by(Delivery.delivery_date.desc())
+        )
+    )
+    deliveries_by_date = {d.delivery_date: d for d in deliveries}
+
+    pauses = list(
+        db.scalars(
+            select(PausePeriod)
+            .where(PausePeriod.household_id == household.id)
+            .order_by(PausePeriod.start_date.desc(), PausePeriod.created_at.desc())
+        )
+    )
+
+    monthly_bill = build_monthly_bill_summary(
+        household=household,
+        year=year,
+        month=month_num,
+        deliveries=deliveries,
+        pause_periods=pauses,
+        reference_today=today,
+    )
+    history = build_delivery_history_for_month(
+        household=household,
+        year=year,
+        month=month_num,
+        deliveries_by_date=deliveries_by_date,
+        pauses=pauses,
+        reference_today=today,
+    )
+
+    return OwnerHouseholdDetailResponse(
+        today_ist=today,
+        household=HouseholdSummaryOut(
+            id=household.id,
+            household_name=household.household_name,
+            address=household.address,
+            landmark=household.landmark,
+            daily_quantity_ml=household.daily_quantity_ml,
+            start_date=household.start_date,
+            is_active=household.is_active,
+        ),
+        monthly_bill=monthly_bill,
+        pauses=[
+            PauseOut(
+                id=p.id,
+                household_id=p.household_id,
+                start_date=p.start_date,
+                end_date=p.end_date,
+                created_at=p.created_at,
+                cancelled_at=p.cancelled_at,
+                is_active=p.cancelled_at is None,
+            )
+            for p in pauses
+        ],
+        history=history,
+    )
 
 
 @router.get("/deliveries", response_model=list[OwnerDeliveryProofItem])
@@ -430,7 +541,7 @@ def update_owner_message_status(
     payload: MessageStatusUpdateRequest,
     db: Session = Depends(get_db),
 ) -> MessageOut:
-    """Update a household message status (open / resolved)."""
+    """Update a household message status (open / under_review / resolved)."""
     msg = db.get(Message, message_id)
     if msg is None:
         raise HTTPException(
