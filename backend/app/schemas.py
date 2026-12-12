@@ -64,7 +64,7 @@ class PauseResumeRequest(BaseModel):
 
 
 class GeminiPauseExtraction(BaseModel):
-    """Strict structured JSON schema expected from Gemini Interactions API."""
+    """Strict structured JSON schema expected from Gemini GenerateContent."""
 
     intent: Literal["pause", "resume", "unclear"]
     pause_start_date: date | None = None
@@ -102,6 +102,8 @@ class AiPausePreviewResponse(BaseModel):
     can_confirm: bool = False
     validation_error: str | None = None
     target_pause_summary: str | None = None
+    evaluated_at_ist: datetime | None = None
+    cutoff_at_ist: datetime | None = None
 
 
 class AiPauseConfirmRequest(BaseModel):

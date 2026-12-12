@@ -24,6 +24,7 @@ See [PROJECT.md](./PROJECT.md) for the authoritative database schema and busines
 - Interactive monthly delivery calendar (`Delivered`, `Paused`, `Not Delivered`, `Unmarked`, `Pending`, `Not Subscribed`) with selected-date inspection and one-click **"I didn't get milk"** complaint reporting.
 - Dynamic calendar-month running bill calculated strictly on the backend.
 - Manual pause & resume forms with confirmation dialogs and 9 PM `Asia/Kolkata` previous-day cutoff enforcement.
+- Cutoff is inclusive at exactly `21:00:00` IST on the previous day; later instants are rejected. AI previews display the backend evaluation time and deadline in IST.
 - **Gemini AI Pause Assistant**: parses natural-language pause/resume messages into structured dates, shows a validated preview, asks for clarification on ambiguous dates, and only saves after explicit customer confirmation.
 
 ### Delivery Staff
@@ -65,14 +66,14 @@ Daily delivery records provide verifiable bill proof and automatic exclusion of 
 - **Frontend:** React 18, Vite 6, JavaScript, React Router, Tailwind CSS, Vitest
 - **Backend:** Python 3.11+, FastAPI, SQLAlchemy 2.0, Pydantic, `bcrypt`, `PyJWT`, `google-genai`, `pytest`
 - **Database:** Supabase PostgreSQL (Session Pooler)
-- **AI:** Google Gemini (`gemini-3.8-flash` via `google-genai` Interactions API)
+- **AI:** Google Gemini (configured by `GEMINI_MODEL`, via `google-genai` GenerateContent API)
 
 ## 6. Architecture
 
 1. **React SPA (Vercel)** communicates over HTTPS REST APIs (`Authorization: Bearer <token>`) with FastAPI. It holds no database credentials, no Gemini keys, and no duplicated billing/pause logic.
 2. **FastAPI Backend (Render)** enforces JWT verification, loads user roles strictly from PostgreSQL, enforces RBAC and household isolation, computes integer-paise billing (`(ml * 5600 + 500) // 1000`), validates 9 PM `Asia/Kolkata` cutoffs, and mediates all Gemini calls.
 3. **Supabase PostgreSQL** stores all 6 tables with **Row Level Security enabled and zero policies**, blocking Supabase's public Data API while FastAPI connects as owner through the Session Pooler.
-4. **Gemini API** acts strictly as a stateless structured-JSON parser (`store=False`) inside preview endpoints and never writes to the database directly.
+4. **Gemini GenerateContent API** acts strictly as a stateless structured-JSON parser inside preview endpoints and never writes to the database directly. It receives no interaction history or database credentials.
 
 ## 7. Database Design
 
@@ -98,6 +99,7 @@ Set actual secrets in `.env` (never commit `.env`):
 - `JWT_SECRET` (or `JWT_SECRET_KEY`) — strong random secret (`>= 32` characters)
 - `GEMINI_API_KEY` — Google Gemini API key (optional if testing manual pause/resume only)
 - `GEMINI_MODEL` — `gemini-3.8-flash`
+- `GEMINI_TIMEOUT_SECONDS` — total provider-call timeout in seconds (default `60`), including at most one retry for HTTP 503/504 after 0.5 seconds of backoff. Authentication, permission, invalid-request and other errors are not retried. On timeout or provider failure, retry or use the manual form.
 - `CORS_ORIGINS` — `http://localhost:5173`
 - `VITE_API_BASE_URL` — `http://localhost:8000`
 
@@ -188,5 +190,5 @@ npm run build
 
 ## 11. AI Tools Used
 
-- **Google Gemini API (`google-genai` SDK, `gemini-3.8-flash`)** via the Interactions API with strict Pydantic JSON-schema validation (`store=False`) to parse natural-language pause and resume messages into structured preview dates before explicit user confirmation.
+- **Google Gemini API (`google-genai` SDK, configured `GEMINI_MODEL`)** via GenerateContent with `response_mime_type="application/json"`, the `GeminiPauseExtraction` Pydantic response schema and low thinking. Preview remains read-only; database changes require explicit confirmation. To check the configured provider without database access, run `.venv/bin/python backend/check_gemini_pause.py` (a real API call with a separate 120-second diagnostic timeout).
 - **Antigravity AI coding assistant** used during development under human review and test verification.

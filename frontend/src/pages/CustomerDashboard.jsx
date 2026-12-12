@@ -577,6 +577,15 @@ export default function CustomerDashboard() {
                   <p className="font-medium text-rose-700">{aiPreview.validation_error}</p>
                 ) : null}
 
+                {aiPreview.evaluated_at_ist ? (
+                  <p className="text-slate-600">
+                    Checked at {aiPreview.evaluated_at_ist.split("+")[0].replace("T", " ")} IST
+                    {aiPreview.cutoff_at_ist
+                      ? `; cutoff ${aiPreview.cutoff_at_ist.split("+")[0].replace("T", " ")} IST (inclusive).`
+                      : "."}
+                  </p>
+                ) : null}
+
                 <div className="flex flex-wrap gap-2 pt-1">
                   {aiPreview.can_confirm ? (
                     <button

@@ -12,6 +12,13 @@ def now_ist() -> datetime:
     return datetime.now(BUSINESS_TIMEZONE)
 
 
+def as_ist(value: datetime) -> datetime:
+    """Normalize an aware clock before deriving business dates; never assume a naive zone."""
+    if value.tzinfo is None or value.utcoffset() is None:
+        raise ValueError("Business time must be timezone-aware.")
+    return value.astimezone(BUSINESS_TIMEZONE)
+
+
 def today_ist() -> date:
     """Return the current business date in Asia/Kolkata."""
     return now_ist().date()

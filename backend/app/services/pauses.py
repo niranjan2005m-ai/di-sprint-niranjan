@@ -9,13 +9,19 @@ from sqlalchemy.orm import Session
 
 from app.config import BUSINESS_TIMEZONE
 from app.models import Household, PausePeriod, User, utc_now
-from app.services.status import now_ist
+from app.services.status import as_ist, now_ist
 
 CUTOFF_TIME = time(21, 0)
 
 
+def cutoff_for_date(target_date: date) -> datetime:
+    """Return the inclusive 9 PM IST deadline on the previous business day."""
+    return datetime.combine(target_date - timedelta(days=1), CUTOFF_TIME, tzinfo=BUSINESS_TIMEZONE)
+
+
 def validate_cutoff_for_date(target_date: date, current_ist: datetime) -> None:
-    """Enforce that changes affecting target_date are submitted by 9 PM IST the previous day."""
+    """Allow submission at exactly 21:00:00 IST; reject any instant after it."""
+    current_ist = as_ist(current_ist)
     today = current_ist.date()
     if target_date < today:
         raise HTTPException(
@@ -23,13 +29,15 @@ def validate_cutoff_for_date(target_date: date, current_ist: datetime) -> None:
             detail="Cannot schedule or modify pauses for past dates.",
         )
 
-    cutoff_dt = datetime.combine(target_date - timedelta(days=1), CUTOFF_TIME, tzinfo=BUSINESS_TIMEZONE)
+    cutoff_dt = cutoff_for_date(target_date)
     if current_ist > cutoff_dt:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=(
                 f"Cutoff passed for {target_date.isoformat()}. "
                 "Changes must be submitted by 9:00 PM Asia/Kolkata on the previous day."
+                f" Deadline: {cutoff_dt:%Y-%m-%d %H:%M:%S} IST; "
+                f"checked at {current_ist.replace(tzinfo=None).isoformat(sep=' ')} IST."
             ),
         )
 

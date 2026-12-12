@@ -338,6 +338,45 @@ describe("Phase 3 Frontend Dashboards & Auth", () => {
     expect(await screen.findByText("Ready to Confirm")).toBeInTheDocument();
     expect(aiConfirmMock).not.toHaveBeenCalled();
 
+    aiPreviewMock.mockReturnValueOnce({
+      intent: "unclear", needs_clarification: true, can_confirm: false,
+      clarification_question: "Please confirm both the start and end dates of your pause.",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Preview Dates" }));
+    expect(await screen.findByText("Please confirm both the start and end dates of your pause.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Confirm & Save" })).not.toBeInTheDocument();
+    expect(aiConfirmMock).not.toHaveBeenCalled();
+
+    aiPreviewMock.mockReturnValueOnce({status: 503, body: {
+      detail: "AI assistant is temporarily unavailable. Please retry or use the manual pause form.",
+    }});
+    fireEvent.click(screen.getByRole("button", { name: "Preview Dates" }));
+    expect(await screen.findByText(/Please retry or use the manual pause form/)).toBeInTheDocument();
+    expect(aiConfirmMock).not.toHaveBeenCalled();
+
+    aiPreviewMock.mockReturnValueOnce({
+      intent: "pause", pause_start_date: "2026-12-12", pause_end_date: "2026-12-12",
+      needs_clarification: false, can_confirm: false,
+      evaluated_at_ist: "2026-12-11T21:01:00+05:30",
+      cutoff_at_ist: "2026-12-11T21:00:00+05:30",
+      validation_error: "Cutoff passed for 2026-12-12. Deadline: 2026-12-11 21:00:00 IST.",
+    });
+    fireEvent.change(screen.getByLabelText("AI pause request"), {
+      target: { value: "Please stop milk delivery tomorrow." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Preview Dates" }));
+    expect(await screen.findByText(/Cutoff passed for 2026-12-12/)).toBeInTheDocument();
+    expect(screen.getByText(/Checked at 2026-12-11 21:01:00 IST; cutoff 2026-12-11 21:00:00 IST/)).toBeInTheDocument();
+    expect(screen.getAllByText("2026-12-12")).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Confirm & Save" })).not.toBeInTheDocument();
+    expect(aiConfirmMock).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText("AI pause request"), {
+      target: { value: "I am travelling from December 15 to December 18." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Preview Dates" }));
+    expect(await screen.findByText("Ready to Confirm")).toBeInTheDocument();
+
     fireEvent.click(screen.getByRole("button", { name: "Confirm & Save" }));
     await waitFor(() => {
       expect(aiConfirmMock).toHaveBeenCalledTimes(1);

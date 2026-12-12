@@ -1,12 +1,12 @@
 """Pause creation, overlap, 9 PM Asia/Kolkata cutoff, and resume rule tests."""
 
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 import pytest
 
 from app.config import BUSINESS_TIMEZONE
 from app.models import Household
-from app.services.pauses import create_pause_period, resume_pause_period
+from app.services.pauses import create_pause_period, resume_pause_period, validate_cutoff_for_date
 from sqlalchemy import select
 
 
@@ -14,6 +14,39 @@ def _login(client, phone: str, pin: str) -> dict[str, str]:
     resp = client.post("/auth/login", json={"phone": phone, "pin": pin})
     assert resp.status_code == 200
     return {"Authorization": f"Bearer {resp.json()['access_token']}"}
+
+
+@pytest.mark.parametrize("hour,minute,second,microsecond,accepted", [
+    (20, 59, 0, 0, True), (21, 0, 0, 0, True),
+    (21, 0, 0, 1, False), (21, 1, 0, 0, False),
+])
+def test_december_12_cutoff_uses_ist_inclusively(hour, minute, second, microsecond, accepted):
+    from fastapi import HTTPException
+
+    local = datetime(2026, 12, 11, hour, minute, second, microsecond, tzinfo=BUSINESS_TIMEZONE)
+    for clock in (local, local.astimezone(timezone.utc)):
+        if accepted:
+            validate_cutoff_for_date(date(2026, 12, 12), clock)
+        else:
+            with pytest.raises(HTTPException) as exc:
+                validate_cutoff_for_date(date(2026, 12, 12), clock)
+            assert "2026-12-11 21:00:00 IST" in exc.value.detail
+            if microsecond:
+                assert "checked at 2026-12-11 21:00:00.000001 IST" in exc.value.detail
+
+
+def test_cutoff_normalizes_date_before_checking_past_dates():
+    from fastapi import HTTPException
+
+    # Dec 11 in UTC is already Dec 12 in IST. Dec 11 is a past business date.
+    with pytest.raises(HTTPException) as exc:
+        validate_cutoff_for_date(date(2026, 12, 11), datetime(2026, 12, 11, 19, tzinfo=timezone.utc))
+    assert "past dates" in exc.value.detail
+
+
+def test_cutoff_rejects_naive_internal_clock():
+    with pytest.raises(ValueError, match="timezone-aware"):
+        validate_cutoff_for_date(date(2026, 12, 12), datetime(2026, 12, 11, 20, 59))
 
 
 def test_pause_cutoff_9pm_ist_boundary(seeded_db):
